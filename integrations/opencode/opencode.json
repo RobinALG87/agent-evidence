@@ -1,0 +1,11 @@
+{
+  "mcp": {
+    "agent-evidence": {
+      "type": "local",
+      "command": ["agent-evidence-mcp"],
+      "environment": {
+        "AGENT_EVIDENCE_ROOT": "."
+      }
+    }
+  }
+}

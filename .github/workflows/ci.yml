@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - os: windows-latest
+            python-version: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package with dev and mcp extras
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,mcp,sign]"
+      - name: Run test suite with coverage
+        run: python -m pytest --cov=agent_evidence --cov-report=term-missing
+      - name: Run deterministic benchmarks without dirtying repo
+        run: |
+          python benchmarks/run_benchmark.py
+          python benchmarks/hallucination_benchmark.py
+          # git diff ignores new untracked files; porcelain status catches both.
+          test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
+        shell: bash
+
+  lint-and-security:
+    name: Lint, Type Check & Security
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dev dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev,mcp,sign]"
+      - name: Ruff check
+        run: ruff check src tests benchmarks
+      - name: Mypy check
+        run: mypy src/agent_evidence
+      - name: Bandit security scan
+        run: bandit -r src/agent_evidence -ll
+
+  package-smoke:
+    name: Zero-Dependency Packaging Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check dist/*
+      - name: Verify zero-dependency install in fresh venv
+        run: |
+          python -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install dist/*.whl
+          /tmp/smoke-venv/bin/agent-evidence --version
+          /tmp/smoke-venv/bin/agent-evidence audit \
+            --input fixtures/healthy.jsonl \
+            --baseline fixtures/healthy.jsonl \
+            --policy fixtures/policy.json \
+            --output /tmp/smoke-evidence.json
+          /tmp/smoke-venv/bin/agent-evidence verify --bundle /tmp/smoke-evidence.json
+      - name: Verify typing marker ships in wheel and sdist
+        run: |
+          python - <<'PY'
+          import glob, tarfile, zipfile
+          wheel = glob.glob("dist/*.whl")[0]
+          sdist = glob.glob("dist/*.tar.gz")[0]
+          assert "agent_evidence/py.typed" in zipfile.ZipFile(wheel).namelist(), "py.typed missing from wheel"
+          assert any(n.endswith("src/agent_evidence/py.typed") for n in tarfile.open(sdist).getnames()), "py.typed missing from sdist"
+          PY
+      - name: Signed gate/render release flow from the installed wheel
+        env:
+          SIGNING_KEY: ci-smoke-key
+        run: |
+          set -eu
+          mkdir -p /tmp/consumer && cp fixtures/healthy.jsonl fixtures/policy.json fixtures/claims_grounded.json fixtures/response_grounded.json /tmp/consumer/
+          cd /tmp/consumer
+          AE=/tmp/smoke-venv/bin/agent-evidence
+          $AE commit --input healthy.jsonl --baseline healthy.jsonl --policy policy.json --root . --output commitment.json
+          # Without the commitment the gate never allows (exit 2).
+          set +e; $AE gate --input healthy.jsonl --baseline healthy.jsonl --policy policy.json \
+            --claims claims_grounded.json --root . --output uncommitted.json; rc=$?; set -e
+          test "$rc" -eq 2
+          $AE gate --input healthy.jsonl --baseline healthy.jsonl --policy policy.json \
+            --claims claims_grounded.json --root . --commitment commitment.json \
+            --signing-key "$SIGNING_KEY" --key-id ci --output gate.json
+          $AE render --input healthy.jsonl --baseline healthy.jsonl --policy policy.json \
+            --claims claims_grounded.json --response-manifest response_grounded.json --root . \
+            --commitment commitment.json --signing-key "$SIGNING_KEY" --output render.json
+          $AE verify-attestation --attestation gate.json --root . --signing-key "$SIGNING_KEY" \
+            --input-file trace=healthy.jsonl --input-file claims_manifest=claims_grounded.json
+          $AE verify-attestation --attestation render.json --root . --signing-key "$SIGNING_KEY"
+          # A wrong key must fail (exit 1).
+          set +e; $AE verify-attestation --attestation render.json --root . --signing-key wrong; rc=$?; set -e
+          test "$rc" -eq 1
+      - name: Ed25519 sign/verify flow from the installed wheel ([sign] extra)
+        run: |
+          set -eu
+          /tmp/smoke-venv/bin/pip install "cryptography>=42"
+          cd /tmp/consumer
+          AE=/tmp/smoke-venv/bin/agent-evidence
+          $AE keygen --private-key ci.key --public-key ci.pub
+          $AE gate --input healthy.jsonl --baseline healthy.jsonl --policy policy.json \
+            --claims claims_grounded.json --root . --commitment commitment.json \
+            --signing-key-file ci.key --output gate_ed.json
+          # Only the public key is needed to verify.
+          $AE verify-attestation --attestation gate_ed.json --root . --verify-key-file ci.pub
+          # An HMAC key cannot verify an Ed25519 signature (exit 1).
+          set +e; $AE verify-attestation --attestation gate_ed.json --root . --signing-key "$(cat ci.pub)"; rc=$?; set -e
+          test "$rc" -ne 0

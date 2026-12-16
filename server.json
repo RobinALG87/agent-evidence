@@ -1,0 +1,32 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.RobinALG87/agent-evidence-mcp",
+  "description": "Deterministic, zero-dependency trace audit, claim grounding, and fail-closed release gate for AI agents.",
+  "repository": {
+    "url": "https://github.com/RobinALG87/agent-evidence",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "agent-evidence-core",
+      "version": "1.0.0",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--from",
+          "value": "agent-evidence-core[mcp]==1.0.0"
+        },
+        {
+          "type": "positional",
+          "value": "agent-evidence-mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

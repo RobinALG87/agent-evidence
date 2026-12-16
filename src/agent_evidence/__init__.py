@@ -1,0 +1,168 @@
+"""Deterministic, local-first evidence and claim verification for AI agent traces."""
+
+from __future__ import annotations
+
+from ._version import __version__
+from .adapters import (
+    SUPPORTED_ADAPTER_FORMATS,
+    ImportResult,
+    import_trace,
+    load_claude_code_jsonl,
+    load_junit_xml,
+    load_otel_json,
+    parse_claude_code_jsonl,
+    parse_junit_xml,
+    parse_otel_json,
+)
+from .anomaly import AnomalyResult, BaselineProfile, RunFeatures, extract_features, fit_profile, score_run, score_runs
+from .checks import AuditPolicy, Finding, run_checks
+from .claims import check_claims_file, verify_claims
+from .commitment import (
+    COMMITMENT_SCHEMA_VERSION,
+    REQUIRED_COMMITTED_INPUTS,
+    InputCommitment,
+    check_commitment,
+    commit_inputs,
+    load_commitment,
+)
+from .consensus import apply_secondary_labels
+from .errors import (
+    AgentEvidenceError,
+    ClaimValidationError,
+    FactualClaimValidationError,
+    InsufficientBaselineError,
+    PathSecurityError,
+    PolicyValidationError,
+    ResponseManifestError,
+    SecondaryVerifierError,
+    TraceValidationError,
+)
+from .evidence import (
+    ATTESTATION_INPUT_KEYS,
+    ATTESTATION_ISSUERS,
+    ATTESTATION_SCHEMA_VERSION,
+    SCHEMA_VERSION,
+    canonical_json,
+    compile_attestation,
+    compile_evidence,
+    verify_attestation,
+    verify_manifest,
+)
+from .factual_verifier import (
+    NliBackend,
+    NliPrediction,
+    TransformerNliBackend,
+    verify_factual_claims,
+    verify_factual_claims_file,
+)
+from .gate import (
+    check_claims,
+    check_factual_claims,
+    check_trace,
+    release_decision,
+    verify_and_render,
+    verify_evidence_manifest,
+    verify_release_attestation,
+)
+from .normalizer import contains_secret, group_runs, load_jsonl, normalize_events, redact_value
+from .response_renderer import render_verified_response, render_verified_segments
+from .schema import NormalizedEvent
+from .secondary_verifier import (
+    GrokCliVerifier,
+    GrokVerifierError,
+    OpenAICompatibleVerifier,
+    ReviewItem,
+    SecondaryVerifier,
+)
+from .service import audit_trace, load_policy
+from .signing import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+    SigningUnavailableError,
+    ed25519_available,
+    load_private_key,
+    load_public_key,
+)
+
+__all__ = [
+    "Ed25519PrivateKey",
+    "Ed25519PublicKey",
+    "SigningUnavailableError",
+    "ed25519_available",
+    "load_private_key",
+    "load_public_key",
+    "COMMITMENT_SCHEMA_VERSION",
+    "REQUIRED_COMMITTED_INPUTS",
+    "InputCommitment",
+    "check_commitment",
+    "commit_inputs",
+    "load_commitment",
+    "ATTESTATION_INPUT_KEYS",
+    "ATTESTATION_ISSUERS",
+    "ATTESTATION_SCHEMA_VERSION",
+    "SCHEMA_VERSION",
+    "SUPPORTED_ADAPTER_FORMATS",
+    "__version__",
+    "AgentEvidenceError",
+    "AnomalyResult",
+    "AuditPolicy",
+    "BaselineProfile",
+    "ClaimValidationError",
+    "FactualClaimValidationError",
+    "Finding",
+    "GrokCliVerifier",
+    "GrokVerifierError",
+    "ImportResult",
+    "InsufficientBaselineError",
+    "NliBackend",
+    "NliPrediction",
+    "NormalizedEvent",
+    "OpenAICompatibleVerifier",
+    "PathSecurityError",
+    "PolicyValidationError",
+    "ResponseManifestError",
+    "ReviewItem",
+    "RunFeatures",
+    "SecondaryVerifier",
+    "SecondaryVerifierError",
+    "TraceValidationError",
+    "TransformerNliBackend",
+    "apply_secondary_labels",
+    "audit_trace",
+    "canonical_json",
+    "check_claims",
+    "check_claims_file",
+    "check_factual_claims",
+    "check_trace",
+    "compile_attestation",
+    "compile_evidence",
+    "contains_secret",
+    "extract_features",
+    "fit_profile",
+    "group_runs",
+    "import_trace",
+    "load_claude_code_jsonl",
+    "load_jsonl",
+    "load_junit_xml",
+    "load_otel_json",
+    "load_policy",
+    "normalize_events",
+    "parse_claude_code_jsonl",
+    "parse_junit_xml",
+    "parse_otel_json",
+    "redact_value",
+    "release_decision",
+    "render_verified_response",
+    "render_verified_segments",
+    "run_checks",
+    "score_run",
+    "score_runs",
+    "verify_and_render",
+    "verify_attestation",
+    "verify_claims",
+    "verify_evidence_manifest",
+    "verify_factual_claims",
+    "verify_factual_claims_file",
+    "verify_manifest",
+    "verify_release_attestation",
+]

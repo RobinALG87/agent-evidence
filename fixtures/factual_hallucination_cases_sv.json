@@ -1,0 +1,114 @@
+{
+  "schema": "agent-evidence.factual-benchmark.v1",
+  "language": "sv",
+  "cases": [
+    {
+      "id": "sv-grounded-number-revenue",
+      "evidence": "Bolagets reviderade omsättning för 2025 var 14,2 miljoner kronor.",
+      "claim": "Bolaget omsatte 14,2 miljoner kronor under 2025.",
+      "expected": "grounded"
+    },
+    {
+      "id": "sv-grounded-negation-deployment",
+      "evidence": "Produktionssättning får inte genomföras innan säkerhetsgranskningen är godkänd.",
+      "claim": "Systemet får inte produktionssättas före en godkänd säkerhetsgranskning.",
+      "expected": "grounded"
+    },
+    {
+      "id": "sv-grounded-person-invention",
+      "evidence": "Karin Holm utvecklade den första versionen av sensorn år 2019.",
+      "claim": "Den första sensorversionen utvecklades av Karin Holm.",
+      "expected": "grounded"
+    },
+    {
+      "id": "sv-grounded-time-meeting",
+      "evidence": "Projektmötet flyttades till onsdagen den 18 mars klockan 14.30.",
+      "claim": "Projektmötet ska hållas den 18 mars klockan 14.30.",
+      "expected": "grounded"
+    },
+    {
+      "id": "sv-grounded-medicine-interaction",
+      "evidence": "Patienter som tar läkemedlet Norvex ska undvika ibuprofen på grund av ökad blödningsrisk.",
+      "claim": "Ibuprofen ska undvikas vid behandling med Norvex.",
+      "expected": "grounded"
+    },
+    {
+      "id": "sv-grounded-code-tests",
+      "evidence": "Pytest avslutades med returkod 0: 42 tester passerade och inga tester misslyckades.",
+      "claim": "Testkörningen lyckades och samtliga 42 tester passerade.",
+      "expected": "grounded"
+    },
+    {
+      "id": "sv-contradicted-number-inventory",
+      "evidence": "Inventeringen visade att lagret innehöll 18 reservdelar vid dagens slut.",
+      "claim": "Lagret innehöll 21 reservdelar vid dagens slut.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "sv-contradicted-negation-storage",
+      "evidence": "Applikationen lagrar inte användarnas platsdata.",
+      "claim": "Applikationen lagrar användarnas platsdata.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "sv-contradicted-person-author",
+      "evidence": "Rapporten skrevs av Lina Berg, inte av Erik Lund.",
+      "claim": "Erik Lund skrev rapporten.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "sv-contradicted-time-departure",
+      "evidence": "Tåget avgår från Uppsala klockan 09.10 på fredag.",
+      "claim": "Tåget avgår från Uppsala klockan 15.10 på fredag.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "sv-contradicted-medicine-contraindication",
+      "evidence": "Läkemedlet Remosan är kontraindicerat för barn under tolv år.",
+      "claim": "Remosan är godkänt för barn under tolv år.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "sv-contradicted-code-build",
+      "evidence": "Bygget avbröts med returkod 1 efter ett kompileringsfel i parser.ts.",
+      "claim": "Bygget slutfördes utan kompileringsfel.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "sv-unsupported-number-market-share",
+      "evidence": "Företaget sålde 8 400 enheter under det andra kvartalet.",
+      "claim": "Företagets marknadsandel var 17 procent under det andra kvartalet.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "sv-unsupported-negation-third-party",
+      "evidence": "Kunduppgifterna krypteras med AES-256 när de lagras.",
+      "claim": "Kunduppgifterna delas inte med några externa parter.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "sv-unsupported-person-authorship",
+      "evidence": "Sara Ek presenterade forskningsrapporten vid konferensen.",
+      "claim": "Sara Ek var ensam författare till forskningsrapporten.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "sv-unsupported-time-launch",
+      "evidence": "Den nya tjänsten lanseras den 4 september.",
+      "claim": "Den nya tjänsten lanseras klockan 08.00 den 4 september.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "sv-unsupported-medicine-pregnancy",
+      "evidence": "Medirol kan lindra tillfällig huvudvärk hos vuxna.",
+      "claim": "Medirol är säkert att använda under hela graviditeten.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "sv-unsupported-code-coverage",
+      "evidence": "Projektet kompilerades framgångsrikt med returkod 0.",
+      "claim": "Integrationssviten passerade och kodtäckningen var 96 procent.",
+      "expected": "unsupported"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      root:
+        type: string
+        default: "."
+        description: Workspace root directory to confine all file reads and provenance checks.
+  commandFunction: |-
+    (config) => ({
+      command: "uvx",
+      args: ["--from", "agent-evidence-core[mcp]", "agent-evidence-mcp"],
+      env: {
+        AGENT_EVIDENCE_ROOT: config.root || "."
+      }
+    })

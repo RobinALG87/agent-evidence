@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "agent-evidence": {
+      "command": "agent-evidence-mcp",
+      "args": [],
+      "env": {
+        "AGENT_EVIDENCE_ROOT": "."
+      }
+    }
+  }
+}

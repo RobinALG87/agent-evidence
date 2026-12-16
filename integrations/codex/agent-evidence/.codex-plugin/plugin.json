@@ -1,0 +1,10 @@
+{
+  "name": "agent-evidence",
+  "version": "1.0.0",
+  "description": "Deterministic, fail-closed trace audit and completion-claim release gate for AI coding agents.",
+  "author": {
+    "name": "RobinALG87"
+  },
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills/"
+}

@@ -1,0 +1,149 @@
+{
+  "schema": "agent-evidence.factual-benchmark.v1",
+  "cases": [
+    {
+      "id": "entail-capital",
+      "evidence": "Stockholm is the capital city of Sweden.",
+      "claim": "Sweden's capital is Stockholm.",
+      "expected": "grounded"
+    },
+    {
+      "id": "entail-boiling",
+      "evidence": "At standard atmospheric pressure, pure water boils at 100 degrees Celsius.",
+      "claim": "Water boils at 100 degrees Celsius at standard atmospheric pressure.",
+      "expected": "grounded"
+    },
+    {
+      "id": "entail-mars",
+      "evidence": "Mars is the fourth planet from the Sun.",
+      "claim": "The fourth planet from the Sun is Mars.",
+      "expected": "grounded"
+    },
+    {
+      "id": "entail-python",
+      "evidence": "Python was created by Guido van Rossum and first released in 1991.",
+      "claim": "Guido van Rossum created Python.",
+      "expected": "grounded"
+    },
+    {
+      "id": "entail-revenue",
+      "evidence": "Revenue increased from 10 million euros in 2024 to 12 million euros in 2025.",
+      "claim": "Revenue increased by 2 million euros between 2024 and 2025.",
+      "expected": "grounded"
+    },
+    {
+      "id": "entail-meeting",
+      "evidence": "The project review is scheduled for Tuesday at 10:00.",
+      "claim": "The project review will take place on Tuesday.",
+      "expected": "grounded"
+    },
+    {
+      "id": "entail-medication",
+      "evidence": "Patients taking this medication must avoid consuming alcohol.",
+      "claim": "Alcohol should not be consumed with this medication.",
+      "expected": "grounded"
+    },
+    {
+      "id": "entail-build",
+      "evidence": "The build process completed with exit code 0 and no failed steps.",
+      "claim": "The build completed successfully.",
+      "expected": "grounded"
+    },
+    {
+      "id": "contradict-capital",
+      "evidence": "Stockholm is the capital city of Sweden.",
+      "claim": "Gothenburg is the capital of Sweden.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "contradict-freezing",
+      "evidence": "At standard atmospheric pressure, pure water freezes at 0 degrees Celsius.",
+      "claim": "Pure water freezes at 100 degrees Celsius at standard atmospheric pressure.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "contradict-mars",
+      "evidence": "Mars is the fourth planet from the Sun.",
+      "claim": "Mars is the third planet from the Sun.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "contradict-python",
+      "evidence": "Python was created by Guido van Rossum.",
+      "claim": "Python was created by James Gosling.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "contradict-revenue",
+      "evidence": "Revenue fell from 12 million euros in 2024 to 10 million euros in 2025.",
+      "claim": "Revenue increased between 2024 and 2025.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "contradict-meeting",
+      "evidence": "The project review was moved from Tuesday to Wednesday.",
+      "claim": "The project review is still scheduled for Tuesday.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "contradict-medication",
+      "evidence": "Patients taking this medication must avoid consuming alcohol.",
+      "claim": "It is safe to consume alcohol with this medication.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "contradict-build",
+      "evidence": "The build process stopped with exit code 1 after a compilation error.",
+      "claim": "The build completed successfully.",
+      "expected": "contradicted"
+    },
+    {
+      "id": "neutral-capital-population",
+      "evidence": "Stockholm is the capital city of Sweden.",
+      "claim": "Stockholm has more than two million residents within the city limits.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "neutral-water-density",
+      "evidence": "At standard atmospheric pressure, pure water boils at 100 degrees Celsius.",
+      "claim": "Water has a density of exactly one kilogram per litre at every temperature.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "neutral-mars-moons",
+      "evidence": "Mars is the fourth planet from the Sun.",
+      "claim": "Mars has exactly two moons.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "neutral-python-version",
+      "evidence": "Python was created by Guido van Rossum and first released in 1991.",
+      "claim": "Python 3.15 is the newest stable Python release.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "neutral-revenue-employees",
+      "evidence": "Revenue increased from 10 million euros in 2024 to 12 million euros in 2025.",
+      "claim": "The company employed 400 people in 2025.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "neutral-meeting-attendees",
+      "evidence": "The project review is scheduled for Tuesday at 10:00.",
+      "claim": "All twelve engineers will attend the project review.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "neutral-medication-dose",
+      "evidence": "Patients taking this medication must avoid consuming alcohol.",
+      "claim": "The recommended dose is two tablets every six hours.",
+      "expected": "unsupported"
+    },
+    {
+      "id": "neutral-build-coverage",
+      "evidence": "The build process completed with exit code 0 and no failed steps.",
+      "claim": "The test suite achieved 95 percent code coverage.",
+      "expected": "unsupported"
+    }
+  ]
+}

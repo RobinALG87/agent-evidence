@@ -1,0 +1,12 @@
+{
+  "claims": [
+    {
+      "id": "tests-passed",
+      "kind": "test_passed",
+      "run_id": "h1",
+      "event_sequence": 1,
+      "tool_name": "search",
+      "statement": "All tests passed."
+    }
+  ]
+}

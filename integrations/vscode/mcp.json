@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "agent-evidence": {
+      "type": "stdio",
+      "command": "agent-evidence-mcp",
+      "args": [],
+      "env": {
+        "AGENT_EVIDENCE_ROOT": "${workspaceFolder}"
+      }
+    }
+  }
+}

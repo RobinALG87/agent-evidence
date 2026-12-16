@@ -1,0 +1,8 @@
+{
+  "segments": [
+    {
+      "claim_id": "delete-succeeded",
+      "text": "The deletion command succeeded."
+    }
+  ]
+}

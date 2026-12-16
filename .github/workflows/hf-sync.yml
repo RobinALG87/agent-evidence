@@ -1,0 +1,168 @@
+name: Sync Clean Release to Hugging Face
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-huggingface:
+    name: Stage and sync clean release mirror and Static Space
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build and Hugging Face tooling
+        run: python -m pip install --upgrade pip build huggingface_hub
+
+      - name: Build distributions and stage clean Hugging Face tree
+        shell: python
+        run: |
+          import re
+          import shutil
+          import subprocess
+          from pathlib import Path
+
+          version_text = Path("src/agent_evidence/_version.py").read_text(encoding="utf-8")
+          match = re.search(r'^__version__\s*=\s*"([^"]+)"', version_text, re.MULTILINE)
+          if not match:
+              raise RuntimeError("Could not extract __version__ from src/agent_evidence/_version.py")
+          version = match.group(1)
+
+          subprocess.run(["python", "-m", "build"], check=True)
+
+          stage = Path("hf_stage")
+          if stage.exists():
+              shutil.rmtree(stage)
+          stage.mkdir(parents=True)
+
+          frontmatter = "\n".join([
+              "---",
+              "license: mit",
+              "language:",
+              "  - en",
+              "library_name: agent-evidence",
+              "tags:",
+              "  - ai-agents",
+              "  - verification",
+              "  - guardrails",
+              "  - attestation",
+              "  - in-toto",
+              "  - dsse",
+              "  - mcp",
+              "  - model-context-protocol",
+              "  - local-first",
+              "  - zero-dependency",
+              "  - python",
+              "---",
+              "",
+          ])
+          readme_body = Path("README.md").read_text(encoding="utf-8")
+          (stage / "README.md").write_text(frontmatter + readme_body, encoding="utf-8")
+
+          for filename in ("CHANGELOG.md", "LICENSE", "SECURITY.md", "pyproject.toml", "action.yml"):
+              src_file = Path(filename)
+              if src_file.is_file():
+                  shutil.copy2(src_file, stage / filename)
+
+          ignore = shutil.ignore_patterns(
+              "__pycache__",
+              "*.pyc",
+              "*.pyo",
+              ".pytest_cache",
+              ".ruff_cache",
+              ".mypy_cache",
+          )
+          for dirname in ("src", "docs", "benchmarks", "fixtures", "integrations"):
+              src_dir = Path(dirname)
+              if src_dir.is_dir():
+                  shutil.copytree(src_dir, stage / dirname, ignore=ignore)
+
+          release_dir = stage / "releases" / f"v{version}"
+          dist_target = release_dir / "dist"
+          dist_target.mkdir(parents=True, exist_ok=True)
+          for dist_file in sorted(Path("dist").glob("*")):
+              shutil.copy2(dist_file, dist_target / dist_file.name)
+
+          metadata = "\n".join([
+              f"version={version}",
+              f"tag=v{version}",
+              f"github_release=https://github.com/RobinALG87/agent-evidence/releases/tag/v{version}",
+              f"pypi=https://pypi.org/project/agent-evidence-core/{version}/",
+              "",
+          ])
+          (release_dir / "RELEASE_METADATA.txt").write_text(metadata, encoding="utf-8")
+
+      - name: Upload clean tree to Hugging Face Model repo
+        shell: python
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          import os
+          import re
+          from pathlib import Path
+          from huggingface_hub import HfApi
+
+          token = os.environ.get("HF_TOKEN", "").strip()
+          if not token:
+              raise RuntimeError("HF_TOKEN secret is not configured")
+
+          version_text = Path("src/agent_evidence/_version.py").read_text(encoding="utf-8")
+          match = re.search(r'^__version__\s*=\s*"([^"]+)"', version_text, re.MULTILINE)
+          assert match is not None
+          version = match.group(1)
+
+          api = HfApi(token=token)
+          api.create_repo(repo_id="Granis87/agent-evidence", repo_type="model", exist_ok=True)
+          commit_info = api.upload_folder(
+              folder_path="hf_stage",
+              repo_id="Granis87/agent-evidence",
+              repo_type="model",
+              delete_patterns=["*"],
+              commit_message=f"Sync clean agent-evidence v{version} release",
+          )
+          print(f"Synced Granis87/agent-evidence: {commit_info}")
+
+      - name: Deploy interactive Static Space to Hugging Face
+        shell: python
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          import os
+          import re
+          from pathlib import Path
+          from huggingface_hub import HfApi
+
+          space_dir = Path("spaces/hf_static")
+          if not space_dir.is_dir():
+              raise SystemExit(0)
+
+          token = os.environ.get("HF_TOKEN", "").strip()
+          version_text = Path("src/agent_evidence/_version.py").read_text(encoding="utf-8")
+          match = re.search(r'^__version__\s*=\s*"([^"]+)"', version_text, re.MULTILINE)
+          assert match is not None
+          version = match.group(1)
+
+          api = HfApi(token=token)
+          api.create_repo(
+              repo_id="Granis87/agent-evidence-Demo",
+              repo_type="space",
+              space_sdk="static",
+              exist_ok=True,
+          )
+          space_commit = api.upload_folder(
+              folder_path=str(space_dir),
+              repo_id="Granis87/agent-evidence-Demo",
+              repo_type="space",
+              delete_patterns=["*"],
+              commit_message=f"Deploy agent-evidence v{version} interactive static demo",
+          )
+          print(f"Deployed Granis87/agent-evidence-Demo: {space_commit}")

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="agent-evidence logo">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1020"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="50%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#10B981" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0B1020" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded obsidian app tile -->
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <rect width="256" height="256" rx="56" fill="url(#glow)"/>
+  <rect x="6" y="6" width="244" height="244" rx="50" fill="none" stroke="url(#accent)" stroke-opacity="0.22" stroke-width="2"/>
+
+  <!-- Cryptographic outer shield -->
+  <path d="M128 38 L198 66 V126 C198 171 168 202 128 218 C88 202 58 171 58 126 V66 Z"
+        fill="#0F172A" fill-opacity="0.88"
+        stroke="url(#accent)" stroke-width="8" stroke-linejoin="round"/>
+
+  <!-- Inner precision verification diamond frame -->
+  <path d="M128 58 L180 79 V124 C180 158 158 183 128 197 C98 183 76 158 76 124 V79 Z"
+        fill="none" stroke="#22D3EE" stroke-opacity="0.28" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Terminal chevron + deterministic verification checkmark -->
+  <path d="M95 124 L117 146 L163 98"
+        fill="none" stroke="url(#accent)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Hash anchor node at base -->
+  <circle cx="128" cy="176" r="6" fill="#10B981"/>
+  <circle cx="102" cy="176" r="3.5" fill="#22D3EE" fill-opacity="0.75"/>
+  <circle cx="154" cy="176" r="3.5" fill="#22D3EE" fill-opacity="0.75"/>
+  <line x1="108" y1="176" x2="120" y2="176" stroke="#22D3EE" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="136" y1="176" x2="148" y2="176" stroke="#10B981" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

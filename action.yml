@@ -1,0 +1,191 @@
+name: "agent-evidence Release Gate"
+description: "Run deterministic, fail-closed agent trace and claim verification with signed release attestations."
+
+inputs:
+  trace-path:
+    description: "Path to normalized JSONL agent trace (optional when junit-path is provided)."
+    required: false
+    default: ""
+  junit-path:
+    description: "Optional path to a JUnit XML test report to auto-import into trace and claims."
+    required: false
+    default: ""
+  baseline-path:
+    description: "Path to healthy baseline JSONL trace (>=3 runs)."
+    required: true
+  policy-path:
+    description: "Path to JSON audit policy."
+    required: true
+  claims-path:
+    description: "Path to action claims JSON (optional when junit-path is provided)."
+    required: false
+    default: ""
+  commitment-path:
+    description: >-
+      Input commitment JSON from `agent-evidence commit`, created where the trace was captured
+      (a step the agent cannot influence). Without it, or allow-uncommitted, the decision is at most REVIEW.
+    required: false
+    default: ""
+  allow-uncommitted:
+    description: >-
+      "true" to allow ALLOW without pinned trace/baseline/policy. The attestation then records no
+      committed inputs and verifiers must re-hash them (needed in junit-path mode, where the action builds the trace).
+    required: false
+    default: "false"
+  signing-key:
+    description: "Optional HMAC-SHA256 signing key for evidence and release attestation."
+    required: false
+    default: ""
+  python-version:
+    description: "Python version to use (>=3.10)."
+    required: false
+    default: "3.12"
+  output-path:
+    description: "Output path for the release gate JSON report."
+    required: false
+    default: "agent-evidence-gate.json"
+
+outputs:
+  status:
+    description: "Release gate decision status (ALLOW, REVIEW, or BLOCK)."
+    value: ${{ steps.gate.outputs.status }}
+  attestation-hash:
+    description: "SHA-256 attestation_hash from the release attestation envelope."
+    value: ${{ steps.gate.outputs.attestation-hash }}
+  output-path:
+    description: "Path to the generated release gate JSON report."
+    value: ${{ steps.gate.outputs.output-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install agent-evidence (zero dependencies)
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        python -m pip install --no-deps --no-build-isolation "$ACTION_PATH" || python -m pip install --no-deps "$ACTION_PATH"
+
+    - name: Run agent-evidence release gate
+      id: gate
+      shell: bash
+      env:
+        INPUT_TRACE_PATH: ${{ inputs.trace-path }}
+        INPUT_JUNIT_PATH: ${{ inputs.junit-path }}
+        INPUT_BASELINE_PATH: ${{ inputs.baseline-path }}
+        INPUT_POLICY_PATH: ${{ inputs.policy-path }}
+        INPUT_CLAIMS_PATH: ${{ inputs.claims-path }}
+        INPUT_SIGNING_KEY: ${{ inputs.signing-key }}
+        INPUT_COMMITMENT_PATH: ${{ inputs.commitment-path }}
+        INPUT_ALLOW_UNCOMMITTED: ${{ inputs.allow-uncommitted }}
+        INPUT_OUTPUT_PATH: ${{ inputs.output-path }}
+      run: |
+        set -euo pipefail
+
+        TMP_DIR=""
+        cleanup() {
+          if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+            rm -rf "$TMP_DIR"
+          fi
+        }
+        trap cleanup EXIT
+
+        TRACE_PATH="$INPUT_TRACE_PATH"
+        CLAIMS_PATH="$INPUT_CLAIMS_PATH"
+
+        if [ -n "$INPUT_JUNIT_PATH" ]; then
+          if [ -z "$TRACE_PATH" ] || [ -z "$CLAIMS_PATH" ]; then
+            TMP_DIR="$(mktemp -d "$GITHUB_WORKSPACE/.agent-evidence-XXXXXX")"
+          fi
+          if [ -z "$TRACE_PATH" ]; then
+            TRACE_PATH="$TMP_DIR/junit-trace.jsonl"
+          fi
+          IMPORT_ARGS=(
+            import
+            --format junit
+            --input "$INPUT_JUNIT_PATH"
+            --output "$TRACE_PATH"
+            --root "$GITHUB_WORKSPACE"
+          )
+          if [ -z "$CLAIMS_PATH" ]; then
+            CLAIMS_PATH="$TMP_DIR/junit-claims.json"
+            IMPORT_ARGS+=(--claims-output "$CLAIMS_PATH")
+          fi
+          agent-evidence "${IMPORT_ARGS[@]}"
+        fi
+
+        if [ -z "$TRACE_PATH" ] || [ -z "$CLAIMS_PATH" ]; then
+          echo "agent-evidence action error: provide trace-path and claims-path (or junit-path)." >&2
+          exit 2
+        fi
+
+        GATE_ARGS=(
+          gate
+          --input "$TRACE_PATH"
+          --baseline "$INPUT_BASELINE_PATH"
+          --policy "$INPUT_POLICY_PATH"
+          --claims "$CLAIMS_PATH"
+          --root "$GITHUB_WORKSPACE"
+          --output "$INPUT_OUTPUT_PATH"
+        )
+        if [ -n "$INPUT_SIGNING_KEY" ]; then
+          GATE_ARGS+=(--signing-key "$INPUT_SIGNING_KEY")
+        fi
+        if [ -n "$INPUT_COMMITMENT_PATH" ]; then
+          GATE_ARGS+=(--commitment "$INPUT_COMMITMENT_PATH")
+        fi
+        if [ "$INPUT_ALLOW_UNCOMMITTED" = "true" ]; then
+          GATE_ARGS+=(--allow-uncommitted)
+        fi
+
+        set +e
+        agent-evidence "${GATE_ARGS[@]}"
+        GATE_EXIT=$?
+        set -e
+
+        python - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+
+        output_path = os.environ["INPUT_OUTPUT_PATH"]
+        status = "REVIEW"
+        reason_codes: list[str] = []
+        att_hash = ""
+        if Path(output_path).is_file():
+            data = json.loads(Path(output_path).read_text(encoding="utf-8"))
+            status = str(data.get("status", "REVIEW"))
+            raw_reasons = data.get("reason_codes", [])
+            if isinstance(raw_reasons, list):
+                reason_codes = [str(r) for r in raw_reasons]
+            att = data.get("attestation")
+            if isinstance(att, dict):
+                att_hash = str(att.get("attestation_hash", ""))
+
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"status={status}\n")
+                fh.write(f"attestation-hash={att_hash}\n")
+                fh.write(f"output-path={output_path}\n")
+
+        gh_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if gh_summary:
+            reasons_text = ", ".join(f"`{r}`" for r in reason_codes) if reason_codes else "None"
+            hash_text = f"`{att_hash}`" if att_hash else "N/A"
+            with open(gh_summary, "a", encoding="utf-8") as fh:
+                fh.write("## agent-evidence Release Gate\n\n")
+                fh.write("| Field | Value |\n")
+                fh.write("| --- | --- |\n")
+                fh.write(f"| **Decision** | `{status}` |\n")
+                fh.write(f"| **Reason Codes** | {reasons_text} |\n")
+                fh.write(f"| **Attestation Hash** | {hash_text} |\n")
+                fh.write(f"| **Report** | `{output_path}` |\n\n")
+        PY
+
+        exit "$GATE_EXIT"

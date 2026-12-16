@@ -1,0 +1,49 @@
+{
+  "claims": [
+    {
+      "id": "supported-capital",
+      "statement": "Sweden's capital is Stockholm.",
+      "evidence": [
+        {
+          "id": "source-1",
+          "text": "Stockholm is the capital city of Sweden.",
+          "source": {
+            "kind": "file",
+            "locator": "fixtures/source-1.txt",
+            "sha256": "0cf8696c6103565cba4bfb127e21564c7dd4c79992be0e6511df92acb4bf8c65"
+          }
+        }
+      ]
+    },
+    {
+      "id": "contradicted-capital",
+      "statement": "Gothenburg is the capital of Sweden.",
+      "evidence": [
+        {
+          "id": "source-1",
+          "text": "Stockholm is the capital city of Sweden.",
+          "source": {
+            "kind": "file",
+            "locator": "fixtures/source-1.txt",
+            "sha256": "0cf8696c6103565cba4bfb127e21564c7dd4c79992be0e6511df92acb4bf8c65"
+          }
+        }
+      ]
+    },
+    {
+      "id": "unsupported-population",
+      "statement": "Stockholm has more than two million residents within the city limits.",
+      "evidence": [
+        {
+          "id": "source-1",
+          "text": "Stockholm is the capital city of Sweden.",
+          "source": {
+            "kind": "file",
+            "locator": "fixtures/source-1.txt",
+            "sha256": "0cf8696c6103565cba4bfb127e21564c7dd4c79992be0e6511df92acb4bf8c65"
+          }
+        }
+      ]
+    }
+  ]
+}

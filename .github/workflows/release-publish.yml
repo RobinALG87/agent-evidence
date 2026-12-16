@@ -1,0 +1,108 @@
+name: Publish Python Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify release artifacts
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install release tooling and package
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m pip install -e ".[dev,mcp]"
+
+      - name: Verify tag matches package version
+        id: version
+        shell: bash
+        run: |
+          version="$(python -c "from pathlib import Path; ns = {}; exec(Path('src/agent_evidence/_version.py').read_text(), ns); print(ns['__version__'])")"
+          test "${GITHUB_REF_NAME}" = "v${version}"
+          echo "value=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Run full release test suite
+        run: python -m pytest -q
+
+      - name: Build and validate distributions
+        run: |
+          python -m build
+          twine check dist/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  huggingface:
+    name: Sync release material to Hugging Face
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Upload release documentation and distributions
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+        shell: bash
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::warning::HF_TOKEN secret not configured; skipping Hugging Face upload."
+            exit 0
+          fi
+          python -m pip install --upgrade huggingface_hub
+          printf 'version=%s\ntag=%s\ngithub_release=%s\npypi=https://pypi.org/project/agent-evidence-core/%s/\n' \
+            "$RELEASE_VERSION" "$RELEASE_TAG" "$RELEASE_URL" "$RELEASE_VERSION" \
+            > RELEASE_METADATA.txt
+          hf upload Granis87/agent-evidence CHANGELOG.md CHANGELOG.md --repo-type model
+          hf upload Granis87/agent-evidence RELEASE_METADATA.txt "releases/${RELEASE_TAG}/RELEASE_METADATA.txt" --repo-type model
+          hf upload Granis87/agent-evidence dist "releases/${RELEASE_TAG}/dist" --repo-type model

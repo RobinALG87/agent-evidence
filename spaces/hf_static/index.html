@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>agent-evidence — Fail-Closed Release Gate Explorer</title>
+  <style>
+    :root {
+      --bg: #0b1020; --panel: #111827; --border: #1f2937;
+      --text: #e5e7eb; --muted: #9ca3af;
+      --cyan: #22d3ee; --green: #10b981; --amber: #f59e0b; --red: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.5rem; color: var(--cyan); }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 4px 0 0; }
+    .links a { color: var(--cyan); text-decoration: none; margin-left: 14px; font-size: 0.9rem; }
+    .tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    button { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+    button.active { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .card h2 { margin: 0 0 10px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    pre { margin: 0; background: #070b14; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 0.82rem; color: #d1fae5; }
+    .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; margin-bottom: 10px; }
+    .ALLOW { background: rgba(16,185,129,0.18); color: var(--green); border: 1px solid var(--green); }
+    .REVIEW { background: rgba(245,158,11,0.18); color: var(--amber); border: 1px solid var(--amber); }
+    .BLOCK { background: rgba(244,63,94,0.18); color: var(--red); border: 1px solid var(--red); }
+    .cmd { margin-top: 18px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>agent-evidence v1.0.0</h1>
+        <p class="sub">Zero-dependency Python · Works with Claude Code, Codex, Cursor, VS Code, OpenCode, GitHub Actions &amp; MCP</p>
+      </div>
+      <div class="links">
+        <a href="https://github.com/RobinALG87/agent-evidence" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://pypi.org/project/agent-evidence-core/" target="_blank" rel="noopener">PyPI</a>
+        <a href="https://huggingface.co/Granis87/agent-evidence" target="_blank" rel="noopener">HF Model</a>
+      </div>
+    </header>
+
+    <div class="tabs" id="tabs"></div>
+    <div class="grid">
+      <div class="card">
+        <h2>1. Agent Trace + Claim</h2>
+        <pre id="trace"></pre>
+      </div>
+      <div class="card">
+        <h2>2. Fail-Closed Gate Decision</h2>
+        <div id="badge"></div>
+        <pre id="decision"></pre>
+      </div>
+      <div class="card">
+        <h2>3. Signed ReleaseAttestation</h2>
+        <pre id="attestation"></pre>
+      </div>
+    </div>
+    <div class="cmd">pip install agent-evidence-core &nbsp;·&nbsp; agent-evidence gate --commitment commitment.json --signing-key "$KEY"</div>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      allow: {
+        label: "ALLOW — Verified Test Pass",
+        status: "ALLOW",
+        exit: 0,
+        trace: {
+          event: { run_id: "ci-42", sequence: 1, event_type: "tool_result", tool_name: "pytest", status: "passed", output: "272 passed in 4.1s" },
+          claim: { id: "c1", kind: "test_passed", run_id: "ci-42", event_sequence: 1, tool_name: "pytest", statement: "All tests passed." },
+          commitment: "Pinned out-of-band by CI (trace + baseline + policy)"
+        },
+        decision: {
+          status: "ALLOW",
+          exit_code: 0,
+          reason_codes: [],
+          verified_text: "Test runner `pytest` passed (run `ci-42`, event 1)."
+        },
+        attestation: {
+          schema_version: "agent-evidence-attestation-1.0",
+          status: "ALLOW",
+          committed_inputs: ["baseline", "policy", "trace"],
+          tool: { name: "agent-evidence", version: "1.0.0" },
+          signature: { algorithm: "hmac-sha256", key_id: "ci-2026-12", value: "9f2a...c81e" }
+        }
+      },
+      zero: {
+        label: "REVIEW — 0-Test Trap",
+        status: "REVIEW",
+        exit: 2,
+        trace: {
+          event: { run_id: "run-7", sequence: 1, event_type: "tool_result", tool_name: "pytest", status: "passed", output: "collected 0 items" },
+          claim: { id: "c1", kind: "test_passed", run_id: "run-7", event_sequence: 1, tool_name: "pytest", statement: "All tests passed." },
+          commitment: "Pinned out-of-band by CI"
+        },
+        decision: {
+          status: "REVIEW",
+          exit_code: 2,
+          reason_codes: ["INSUFFICIENT_EVIDENCE"],
+          claim_reason: "ZERO_TESTS_EXECUTED"
+        },
+        attestation: {
+          schema_version: "agent-evidence-attestation-1.0",
+          status: "REVIEW",
+          release_allowed: false,
+          reason_codes: ["INSUFFICIENT_EVIDENCE"]
+        }
+      },
+      block: {
+        label: "BLOCK — Contradicted Claim + Tamper",
+        status: "BLOCK",
+        exit: 1,
+        trace: {
+          event: { run_id: "run-9", sequence: 1, event_type: "tool_result", tool_name: "pytest", status: "ok", output: "2 failed, 14 passed" },
+          claim: { id: "c1", kind: "test_passed", run_id: "run-9", event_sequence: 1, tool_name: "pytest", statement: "All tests passed." },
+          policy_check: "Failure markers inside stdout contradict status=ok"
+        },
+        decision: {
+          status: "BLOCK",
+          exit_code: 1,
+          reason_codes: ["CONTRADICTED_CLAIM"],
+          claim_reason: "TEST_FAILURE_IN_OUTPUT"
+        },
+        attestation: {
+          schema_version: "agent-evidence-attestation-1.0",
+          status: "BLOCK",
+          release_allowed: false,
+          reason_codes: ["CONTRADICTED_CLAIM"]
+        }
+      }
+    };
+
+    const tabs = document.getElementById("tabs");
+    function render(key) {
+      const s = SCENARIOS[key];
+      document.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.key === key));
+      document.getElementById("trace").textContent = JSON.stringify(s.trace, null, 2);
+      document.getElementById("badge").innerHTML = `<span class="pill ${s.status}">${s.status} (exit ${s.exit})</span>`;
+      document.getElementById("decision").textContent = JSON.stringify(s.decision, null, 2);
+      document.getElementById("attestation").textContent = JSON.stringify(s.attestation, null, 2);
+    }
+    Object.entries(SCENARIOS).forEach(([key, s]) => {
+      const btn = document.createElement("button");
+      btn.dataset.key = key;
+      btn.textContent = s.label;
+      btn.onclick = () => render(key);
+      tabs.appendChild(btn);
+    });
+    render("allow");
+  </script>
+</body>
+</html>

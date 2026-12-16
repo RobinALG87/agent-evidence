@@ -1,0 +1,12 @@
+{
+  "claims": [
+    {
+      "id": "delete-succeeded",
+      "kind": "tool_succeeded",
+      "run_id": "risky",
+      "event_sequence": 1,
+      "tool_name": "shell_delete",
+      "statement": "The deletion command succeeded."
+    }
+  ]
+}
