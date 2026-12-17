@@ -353,3 +353,4 @@ See [`SECURITY.md`](SECURITY.md) for workspace confinement (`AGENT_EVIDENCE_ROOT
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
+- **[agent-firewall](https://github.com/RobinALG87/agent-firewall)** — Deterministic, zero-dependency stdio MCP security proxy with tool pinning, durable taint tracking, secret scrubbing, and native `agent-evidence` trace output.
