@@ -335,6 +335,10 @@ python benchmarks/hallucination_benchmark.py
 
 See [`SECURITY.md`](SECURITY.md) for workspace confinement (`AGENT_EVIDENCE_ROOT`), HMAC and Ed25519 signing, and vulnerability reporting.
 
+## Related Tools
+
+- **[MnemoCore](https://github.com/RobinALG87/MnemoCore-Persistent-Cognitive-Ai-Memory)** — Local-first, zero-dependency bitemporal SQLite memory engine & read-only-by-default stdio MCP server for AI agents (`pip install mnemocore`, OWASP ASI06 provenance & cryptographic erasure). Pairs naturally with `agent-evidence` for end-to-end auditable agent workflows.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
