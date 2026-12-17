@@ -163,6 +163,17 @@ agent-evidence gate --input fixtures/risky.jsonl --baseline fixtures/healthy.jso
   --commitment risky_commitment.json
 ```
 
+For GitHub Code Scanning, run from the repository root and upload the SARIF file even on nonzero exit. Keep the exit code as the release decision:
+
+```bash
+# BLOCK (exit 1): report the gate reasons against fixtures/risky.jsonl
+agent-evidence gate --input fixtures/risky.jsonl --baseline fixtures/healthy.jsonl \
+  --policy fixtures/policy.json --claims fixtures/claims_contradicted.json --root . \
+  --commitment risky_commitment.json --format sarif --output results.sarif
+```
+
+`--format sarif` replaces the default JSON report, not the checks. Keep default JSON if you need the bundle, attestation or rendered response. `gate` and `render` report decision reasons; `audit` reports policy findings; `check-claims` and `check-factual` report ungrounded claim reasons. Locations point to the trace (the claims file for `check-factual`), not guessed line numbers. `verify` and `verify-attestation` point to the artifact being verified. Passing scans have no results. Failures are errors and review findings are warnings. `import --format` still selects the input adapter.
+
 Instead of a file, single digests can be passed with `--expect NAME=SHA256` (repeatable), which is convenient for CI job outputs. `--allow-uncommitted` restores the old behaviour for local experiments; the attestation then records no committed inputs, and a verifier must re-hash the trace, baseline and policy itself before it treats the `ALLOW` as a release.
 
 Render only verified text. Action claims are shown as what the trace proves, never as the agent's own wording:

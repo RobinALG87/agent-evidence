@@ -28,6 +28,7 @@ from .gate import (
     verify_evidence_manifest,
     verify_release_attestation,
 )
+from .sarif import sarif_report
 from .service import audit_trace
 from .signing import load_private_key, load_public_key, write_keypair
 
@@ -239,6 +240,9 @@ def _parser() -> argparse.ArgumentParser:
     _add_commitment_flags(render)
     _add_common_output_flags(render)
 
+    for command in (audit, verify, verify_att, claims, factual, gate, render):
+        command.add_argument("--format", choices=("json", "sarif"), default="json", help="Verification output format.")
+
     commit = subparsers.add_parser(
         "commit",
         help="Pin the SHA-256 of input files before verification (run where the trace is captured).",
@@ -311,6 +315,14 @@ def _exit_code_for_status(status: str) -> int:
     return EXIT_REVIEW
 
 
+def _report(args: argparse.Namespace, result: dict[str, Any], artifact: Path, exit_code: int) -> int:
+    if args.format == "sarif":
+        level = {EXIT_OK: None, EXIT_FAIL: "error", EXIT_REVIEW: "warning"}[exit_code]
+        result = sarif_report(result, artifact, level)
+    _write_output(result, args.output)
+    return exit_code
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -329,16 +341,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 allowed_roots=roots,
                 signing_key=_key_from_args(args),
             )
-            _write_output(bundle, args.output)
+            coverage = bundle.get("coverage", {})
             if bundle.get("findings"):
                 # Policy findings are hard evidence and outrank a too-small baseline.
-                return EXIT_FAIL
-            coverage = bundle.get("coverage", {})
-            if isinstance(coverage, dict) and (
+                code = EXIT_FAIL
+            elif isinstance(coverage, dict) and (
                 "insufficient_baseline" in coverage.values() or "empty_trace" in coverage.values()
             ):
-                return EXIT_REVIEW
-            return EXIT_FAIL if bundle.get("findings") else EXIT_OK
+                code = EXIT_REVIEW
+            else:
+                code = EXIT_OK
+            return _report(args, bundle, args.input, code)
 
         if args.command == "verify":
             result = verify_evidence_manifest(
@@ -346,8 +359,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 allowed_roots=roots,
                 signing_key=_key_from_args(args),
             )
-            _write_output(result, args.output)
-            return _exit_code_for_verification(result)
+            return _report(args, result, args.bundle, _exit_code_for_verification(result))
 
         if args.command == "verify-attestation":
             result = verify_release_attestation(
@@ -357,18 +369,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 input_paths=dict(args.input_file) if args.input_file else None,
                 require_signature=args.require_signature,
             )
-            _write_output(result, args.output)
-            return _exit_code_for_verification(result)
+            return _report(args, result, args.attestation, _exit_code_for_verification(result))
 
         if args.command == "check-claims":
             result = check_claims(str(args.input), str(args.claims), allowed_roots=roots)
-            _write_output(result, args.output)
-            return _exit_code_for_status(str(result.get("status", "")))
+            return _report(args, result, args.input, _exit_code_for_status(str(result.get("status", ""))))
 
         if args.command == "check-factual":
             result = check_factual_claims(str(args.claims), allowed_roots=roots)
-            _write_output(result, args.output)
-            return _exit_code_for_status(str(result.get("status", "")))
+            return _report(args, result, args.claims, _exit_code_for_status(str(result.get("status", ""))))
 
         if args.command == "keygen":
             public = write_keypair(args.private_key, args.public_key)
@@ -409,8 +418,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 repo=args.repo,
                 commit_sha=args.commit_sha,
             )
-            _write_output(result, args.output)
-            return _exit_code_for_status(str(result.get("status", "")))
+            return _report(args, result, args.input, _exit_code_for_status(str(result.get("status", ""))))
 
         if args.command == "render":
             result = verify_and_render(
@@ -429,8 +437,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 repo=args.repo,
                 commit_sha=args.commit_sha,
             )
-            _write_output(result, args.output)
-            return _exit_code_for_status(str(result.get("status", "")))
+            return _report(args, result, args.input, _exit_code_for_status(str(result.get("status", ""))))
 
         if args.command == "import":
             imported = import_trace(
