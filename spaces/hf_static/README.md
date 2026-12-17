@@ -6,7 +6,7 @@ colorTo: green
 sdk: static
 pinned: false
 license: mit
-short_description: Interactive fail-closed release gate & attestation explorer for AI agents
+short_description: Fail-closed release gate & attestation demo for AI agents
 ---
 
 # agent-evidence Interactive Demo
