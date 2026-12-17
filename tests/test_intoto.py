@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import hmac
 import json
 
 import pytest
@@ -182,3 +183,68 @@ class TestDsseSignAndVerify:
         no_sigs = dict(env)
         no_sigs["signatures"] = []
         assert verify_dsse_envelope(no_sigs, signing_key="clé-secrète") == (False, None)
+
+
+class TestDsseEnvelopeValidation:
+    @pytest.fixture()
+    def env(self) -> dict[str, object]:
+        return sign_dsse_envelope(to_intoto_statement(_sample_attestation()), signing_key="test-key")
+
+    def test_invalid_base64_character_in_signed_payload(self, env: dict[str, object]) -> None:
+        # A permissive decoder would discard the character and recover the signed bytes.
+        env["payload"] = f"!{env['payload']}"
+        assert verify_dsse_envelope(env, signing_key="test-key") == (False, None)
+
+    def test_wrong_payload_type_even_with_matching_mac(self, env: dict[str, object]) -> None:
+        payload = env["payload"]
+        assert isinstance(payload, str)
+        env["payloadType"] = "application/json"
+        pae = dsse_pae("application/json", base64.b64decode(payload))
+        mac = hmac.digest(b"test-key", pae, "sha256")
+        env["signatures"] = [{"sig": base64.b64encode(mac).decode("ascii")}]
+        assert verify_dsse_envelope(env, signing_key=b"test-key") == (False, None)
+
+    @pytest.mark.parametrize("keep_valid", [False, True])
+    def test_truncated_signature_with_valid_base64(self, env: dict[str, object], keep_valid: bool) -> None:
+        sigs = env["signatures"]
+        assert isinstance(sigs, list)
+        mac = base64.b64decode(sigs[0]["sig"])
+        if keep_valid:
+            sigs.append(sigs[0].copy())
+        sigs[-1]["sig"] = base64.b64encode(mac[:-1]).decode("ascii")
+        assert verify_dsse_envelope(env, signing_key="test-key") == (False, None)
+
+    @pytest.mark.parametrize("location", ["envelope", "signature", "trailing-signature"])
+    def test_unknown_fields_rejected(self, env: dict[str, object], location: str) -> None:
+        sigs = env["signatures"]
+        assert isinstance(sigs, list)
+        if location == "envelope":
+            env["extra"] = True
+        elif location == "signature":
+            sigs[0]["extra"] = True
+        else:
+            sigs.append({**sigs[0], "extra": True})
+        assert verify_dsse_envelope(env, signing_key="test-key") == (False, None)
+
+    @pytest.mark.parametrize("entry", [None, {}, {"sig": "!"}])
+    def test_malformed_entry_after_valid_signature(self, env: dict[str, object], entry: object) -> None:
+        sigs = env["signatures"]
+        assert isinstance(sigs, list)
+        sigs.append(entry)
+        assert verify_dsse_envelope(env, signing_key="test-key") == (False, None)
+
+    @pytest.mark.parametrize("key_id", [1, "a" * 129])
+    def test_invalid_key_id(self, env: dict[str, object], key_id: object) -> None:
+        sigs = env["signatures"]
+        assert isinstance(sigs, list)
+        sigs[0]["keyid"] = key_id
+        assert verify_dsse_envelope(env, signing_key="test-key") == (False, None)
+
+    def test_multiple_signatures_with_optional_keyid(self) -> None:
+        stmt = to_intoto_statement(_sample_attestation())
+        env = sign_dsse_envelope(stmt, signing_key="test-key")
+        sigs = env["signatures"]
+        assert isinstance(sigs, list)
+        del sigs[0]["keyid"]
+        sigs.insert(0, {"keyid": "other", "sig": base64.b64encode(bytes(32)).decode("ascii")})
+        assert verify_dsse_envelope(env, signing_key="test-key") == (True, stmt)
