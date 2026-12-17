@@ -157,9 +157,10 @@ def verify_dsse_envelope(
     """Verify a DSSE envelope signature and return (valid, decoded_statement).
 
     The key type decides the algorithm: an Ed25519 key checks Ed25519 signatures, a str/bytes
-    key checks HMAC-SHA256.
+    key checks HMAC-SHA256. Reject unknown envelope or signature fields and malformed
+    entries with (False, None), even if another signature matches.
     """
-    if not isinstance(envelope, Mapping):
+    if not isinstance(envelope, Mapping) or envelope.keys() != {"payloadType", "payload", "signatures"}:
         return False, None
 
     public: Ed25519PublicKey | None = None
@@ -193,22 +194,27 @@ def verify_dsse_envelope(
     expected_mac = b"" if public is not None else hmac.new(key_bytes, pae, hashlib.sha256).digest()
     matched = False
     for entry in signatures:
-        if not isinstance(entry, Mapping):
-            continue
+        if not isinstance(entry, Mapping) or not entry.keys() <= {"sig", "keyid"}:
+            return False, None
+        key_id = entry.get("keyid", "")
+        if not isinstance(key_id, str) or len(key_id) > _MAX_KEY_ID_LENGTH:
+            return False, None
         sig_b64 = entry.get("sig")
         if not isinstance(sig_b64, str) or not sig_b64 or not sig_b64.isascii():
-            continue
+            return False, None
         try:
             sig_bytes = base64.b64decode(sig_b64.encode("ascii"), validate=True)
         except (binascii.Error, ValueError):
+            return False, None
+        # Allow mixed HMAC-SHA256 and Ed25519 signatures, but not truncated entries.
+        if len(sig_bytes) not in (hashlib.sha256().digest_size, 64):
+            return False, None
+        if matched:
             continue
         if public is not None:
-            if len(sig_bytes) == 64 and public.verify(pae, sig_bytes):
-                matched = True
-                break
-        elif hmac.compare_digest(sig_bytes, expected_mac):
-            matched = True
-            break
+            matched = len(sig_bytes) == 64 and public.verify(pae, sig_bytes)
+        else:
+            matched = hmac.compare_digest(sig_bytes, expected_mac)
 
     if not matched:
         return False, None
