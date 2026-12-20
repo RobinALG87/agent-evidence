@@ -10,8 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/RobinALG87/agent-evidence/actions/workflows/ci.yml"><img src="https://github.com/RobinALG87/agent-evidence/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://pypi.org/project/agent-evidence-core/"><img src="https://img.shields.io/pypi/v/agent-evidence-core?color=22d3ee" alt="PyPI version" /></a>
   <a href="https://pypi.org/project/agent-evidence-core/"><img src="https://img.shields.io/pypi/pyversions/agent-evidence-core" alt="Python versions" /></a>
+  <img src="https://img.shields.io/badge/Core%20Dependencies-Zero%20(stdlib)-2ea44f?style=flat-square" alt="Core Dependencies: Zero (stdlib)" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981" alt="MIT License" /></a>
   <a href="https://huggingface.co/Granis87/agent-evidence"><img src="https://img.shields.io/badge/Hugging%20Face-Model%20%26%20Demo-f59e0b" alt="Hugging Face" /></a>
 </p>
@@ -306,10 +308,12 @@ assert verify_manifest(bundle, signing_key="ci-secret")
 
 ## MCP Server
 
-Start the local stdio MCP server:
+Start the local stdio MCP server (or run zero-install via `uvx`):
 
 ```bash
 AGENT_EVIDENCE_ROOT=. agent-evidence-mcp
+# or without pre-installing:
+AGENT_EVIDENCE_ROOT=. uvx --from "agent-evidence-core[mcp]" agent-evidence-mcp
 ```
 
 Signing keys live only in the **server's** own environment, never in tool arguments, so the calling model cannot supply or read them:
@@ -349,8 +353,8 @@ See [`SECURITY.md`](SECURITY.md) for workspace confinement (`AGENT_EVIDENCE_ROOT
 ## Related Tools
 
 - **[MnemoCore](https://github.com/RobinALG87/MnemoCore-Persistent-Cognitive-Ai-Memory)** — Local-first, zero-dependency bitemporal SQLite memory engine & read-only-by-default stdio MCP server for AI agents (`pip install mnemocore`, OWASP ASI06 provenance & cryptographic erasure). Pairs naturally with `agent-evidence` for end-to-end auditable agent workflows.
+- **[agent-firewall](https://github.com/RobinALG87/agent-firewall)** — Deterministic, zero-dependency stdio MCP security proxy with tool pinning, durable taint tracking, secret scrubbing, and native `agent-evidence` trace output.
 
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
-- **[agent-firewall](https://github.com/RobinALG87/agent-firewall)** — Deterministic, zero-dependency stdio MCP security proxy with tool pinning, durable taint tracking, secret scrubbing, and native `agent-evidence` trace output.
