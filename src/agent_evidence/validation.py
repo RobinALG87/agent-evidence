@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -77,6 +78,20 @@ def safe_read_bytes(
     if len(data) > max_bytes:  # the file grew after stat()
         raise PathSecurityError(f"file exceeds maximum allowed size ({max_bytes} bytes)")
     return data
+
+
+def _no_duplicate_keys_hook(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
+def loads_strict_json(text: str) -> Any:
+    """Parse JSON while rejecting duplicate object keys."""
+    return json.loads(text, object_pairs_hook=_no_duplicate_keys_hook)
 
 
 def safe_read_text(

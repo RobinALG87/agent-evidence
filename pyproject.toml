@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-evidence-core"
-version = "1.0.0"
+version = "1.0.1"
 description = "Deterministic, local-first evidence and claim verification for AI agent traces"
 readme = "README.md"
 license = "MIT"

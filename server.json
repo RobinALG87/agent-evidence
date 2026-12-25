@@ -6,18 +6,18 @@
     "url": "https://github.com/RobinALG87/agent-evidence",
     "source": "github"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "agent-evidence-core",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {
           "type": "named",
           "name": "--from",
-          "value": "agent-evidence-core[mcp]==1.0.0"
+          "value": "agent-evidence-core[mcp]==1.0.1"
         },
         {
           "type": "positional",

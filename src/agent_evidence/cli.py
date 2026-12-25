@@ -204,6 +204,16 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Fail unless the attestation carries a valid verified signature.",
     )
+    verify_att.add_argument(
+        "--expected-repo",
+        default=None,
+        help="Require the attestation repo binding to match this repository identifier.",
+    )
+    verify_att.add_argument(
+        "--expected-commit-sha",
+        default=None,
+        help="Require the attestation commit_sha binding to match this git commit SHA.",
+    )
     _add_common_output_flags(verify_att)
 
     claims = subparsers.add_parser("check-claims", help="Verify structured action claims against a trace.")
@@ -367,6 +377,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 allowed_roots=roots,
                 signing_key=_key_from_args(args),
                 input_paths=dict(args.input_file) if args.input_file else None,
+                expected_repo=args.expected_repo,
+                expected_commit_sha=args.expected_commit_sha,
                 require_signature=args.require_signature,
             )
             return _report(args, result, args.attestation, _exit_code_for_verification(result))

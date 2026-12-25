@@ -12,7 +12,7 @@ from .evidence import compile_evidence
 from .normalizer import group_runs, load_jsonl
 from .schema import NormalizedEvent
 from .signing import SigningKey
-from .validation import DEFAULT_MAX_FILE_BYTES, safe_read_text
+from .validation import DEFAULT_MAX_FILE_BYTES, loads_strict_json, safe_read_text
 
 
 def load_policy(
@@ -24,8 +24,8 @@ def load_policy(
     """Load and strictly validate a JSON audit policy file."""
     content = safe_read_text(path, allowed_roots=allowed_roots, max_bytes=max_bytes)
     try:
-        raw = json.loads(content)
-    except json.JSONDecodeError as exc:
+        raw = loads_strict_json(content)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise PolicyValidationError("policy file contains invalid JSON") from exc
     return AuditPolicy.from_mapping(raw)
 

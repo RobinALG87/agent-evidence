@@ -80,42 +80,63 @@ _REQUIRED_ATTESTATION_FIELDS: frozenset[str] = frozenset(
 _VALID_DECISION_STATUSES: frozenset[str] = frozenset({"ALLOW", "REVIEW", "BLOCK"})
 
 
-def _jcs_normalize(value: object) -> object:
-    """Recursively normalize a JSON-compatible value for RFC 8785 (JCS).
+def _jcs_format_float(value: float) -> str:
+    """Format a finite IEEE-754 float per RFC 8785 (JCS) / ECMAScript Number::toString(10)."""
+    if math.isnan(value) or math.isinf(value):
+        raise ValueError("canonical JSON does not allow NaN or Infinity")
+    if value == 0.0:
+        return "0"
+    sign = "-" if value < 0 else ""
+    magnitude = abs(float(value))
+    mantissa, _, exp_str = repr(magnitude).lower().partition("e")
+    exp = int(exp_str) if exp_str else 0
+    int_part, _, frac_part = mantissa.partition(".")
+    digits = (int_part + frac_part).lstrip("0")
+    significant = digits.rstrip("0")
+    trailing = len(digits) - len(significant)
+    k = len(significant)
+    n = exp - len(frac_part) + trailing + k
 
-    Normalizes ``-0.0`` floats to integer ``0``, rejects ``NaN``/``Infinity``, and orders
-    mapping keys by UTF-16BE code units.
-    """
-    if value is None or isinstance(value, (bool, int, str)):
-        return value
+    if k <= n <= 21:
+        return sign + significant + ("0" * (n - k))
+    if 0 < n <= 21:
+        return f"{sign}{significant[:n]}.{significant[n:]}"
+    if -6 < n <= 0:
+        return f"{sign}0.{'0' * (-n)}{significant}"
+    exp_val = n - 1
+    exp_sign = "+" if exp_val >= 0 else "-"
+    if k == 1:
+        return f"{sign}{significant}e{exp_sign}{abs(exp_val)}"
+    return f"{sign}{significant[0]}.{significant[1:]}e{exp_sign}{abs(exp_val)}"
+
+
+def _jcs_dumps(value: object) -> str:
+    """Recursively serialize a JSON-compatible value per RFC 8785 (JCS)."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return json.dumps(value)
     if isinstance(value, float):
-        if math.isnan(value) or math.isinf(value):
-            raise ValueError("canonical JSON does not allow NaN or Infinity")
-        if value == 0.0 and math.copysign(1.0, value) < 0:
-            return 0
-        return value
+        return _jcs_format_float(value)
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
     if isinstance(value, Mapping):
         for key in value:
             if not isinstance(key, str):
                 raise TypeError("canonical JSON object keys must be strings")
-        return {
-            key: _jcs_normalize(item)
-            for key, item in sorted(value.items(), key=lambda pair: pair[0].encode("utf-16-be"))
-        }
+        items = sorted(value.items(), key=lambda pair: pair[0].encode("utf-16-be"))
+        inner = ",".join(f"{json.dumps(key, ensure_ascii=False)}:{_jcs_dumps(item)}" for key, item in items)
+        return "{" + inner + "}"
     if isinstance(value, (list, tuple)):
-        return [_jcs_normalize(item) for item in value]
-    return value
+        return "[" + ",".join(_jcs_dumps(item) for item in value) + "]"
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
 def canonical_json(value: object) -> str:
-    """Serialize a value into RFC 8785 (JCS) canonical JSON (no NaN/Infinity, UTF-16BE sorted keys)."""
-    return json.dumps(
-        _jcs_normalize(value),
-        sort_keys=False,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    )
+    """Serialize a value into RFC 8785 (JCS) canonical JSON (ECMAScript numbers, UTF-16BE sorted keys)."""
+    return _jcs_dumps(value)
 
 
 def _hash(value: object) -> str:
@@ -130,6 +151,7 @@ def section_hash(value: object) -> str | None:
 # Hashes and HMACs are compared with hmac.compare_digest, which raises TypeError on non-ASCII
 # str input; validating the hex shape first keeps crafted manifests a clean False, not a crash.
 _HEX_DIGEST = re.compile(r"[0-9a-f]{64}")
+_COMMIT_SHA = re.compile(r"[0-9a-f]{7,64}")
 
 
 def _sign_value(value: object, signing_key: SigningKey) -> dict[str, object]:
@@ -316,7 +338,7 @@ def is_attestation_expired(
     *,
     now: datetime | None = None,
 ) -> bool:
-    """Return True if ``expires_at`` is present and either malformed or earlier than ``now``."""
+    """Return True if ``expires_at`` is present and either malformed or at/before ``now``."""
     if "expires_at" not in attestation:
         return False
     expires_at = _parse_iso_utc(attestation.get("expires_at"))
@@ -324,13 +346,45 @@ def is_attestation_expired(
         return True
     current = now if now is not None else datetime.now(timezone.utc)
     current = current.replace(tzinfo=timezone.utc) if current.tzinfo is None else current.astimezone(timezone.utc)
-    return current > expires_at
+    return current >= expires_at
 
 
-def _validate_non_empty_str(name: str, value: object) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{name} must be a non-empty string")
+def _normalize_repo(value: object) -> str:
+    if not isinstance(value, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError("repo must be a non-empty string")
+    text = value.strip()
+    if not text:
+        raise ValueError("repo must be a non-empty string")
+    text = text.rstrip("/")
+    if text.lower().endswith(".git"):
+        text = text[:-4].rstrip("/")
+    if not text:
+        raise ValueError("repo must be a non-empty string")
+    return text.lower()
+
+
+def _validate_commit_sha(value: object) -> str:
+    if not isinstance(value, str) or not _COMMIT_SHA.fullmatch(value):
+        raise ValueError("commit_sha must be a lowercase hex string (7-64 chars)")
     return value
+
+
+def _repo_matches(attestation: Mapping[str, object], expected_repo: str) -> bool:
+    try:
+        expected = _normalize_repo(expected_repo)
+        recorded = _normalize_repo(attestation.get("repo"))
+    except ValueError:
+        return False
+    return hmac.compare_digest(recorded, expected)
+
+
+def _commit_matches(attestation: Mapping[str, object], expected_commit_sha: str) -> bool:
+    if not isinstance(expected_commit_sha, str) or not _COMMIT_SHA.fullmatch(expected_commit_sha):
+        return False
+    recorded = attestation.get("commit_sha")
+    if not isinstance(recorded, str) or not _COMMIT_SHA.fullmatch(recorded):
+        return False
+    return hmac.compare_digest(recorded, expected_commit_sha)
 
 
 def compile_attestation(
@@ -366,14 +420,20 @@ def compile_attestation(
         _validate_key_id(key_id)
         if signing_key is None:
             raise ValueError("key_id requires signing_key")
-    if issued_at is not None and _parse_iso_utc(issued_at) is None:
-        raise ValueError("issued_at must be a timezone-aware ISO-8601 UTC timestamp")
-    if expires_at is not None and _parse_iso_utc(expires_at) is None:
-        raise ValueError("expires_at must be a timezone-aware ISO-8601 UTC timestamp")
-    if repo is not None:
-        _validate_non_empty_str("repo", repo)
-    if commit_sha is not None:
-        _validate_non_empty_str("commit_sha", commit_sha)
+    parsed_issued: datetime | None = None
+    if issued_at is not None:
+        parsed_issued = _parse_iso_utc(issued_at)
+        if parsed_issued is None:
+            raise ValueError("issued_at must be a timezone-aware ISO-8601 UTC timestamp")
+    parsed_expires: datetime | None = None
+    if expires_at is not None:
+        parsed_expires = _parse_iso_utc(expires_at)
+        if parsed_expires is None:
+            raise ValueError("expires_at must be a timezone-aware ISO-8601 UTC timestamp")
+    if parsed_issued is not None and parsed_expires is not None and parsed_issued > parsed_expires:
+        raise ValueError("issued_at must not be after expires_at")
+    normalized_repo = _normalize_repo(repo) if repo is not None else None
+    validated_commit_sha = _validate_commit_sha(commit_sha) if commit_sha is not None else None
     input_digests: dict[str, str | None] = {key: None for key in ATTESTATION_INPUT_KEYS}
     for key, digest in (inputs or {}).items():
         if key not in input_digests:
@@ -420,10 +480,10 @@ def compile_attestation(
         envelope["issued_at"] = issued_at
     if expires_at is not None:
         envelope["expires_at"] = expires_at
-    if repo is not None:
-        envelope["repo"] = repo
-    if commit_sha is not None:
-        envelope["commit_sha"] = commit_sha
+    if normalized_repo is not None:
+        envelope["repo"] = normalized_repo
+    if validated_commit_sha is not None:
+        envelope["commit_sha"] = validated_commit_sha
     if status == "ALLOW" and not _binds_evidence(envelope):
         # An ALLOW that binds no trace or claims would look like proof while proving nothing.
         envelope["status"] = "REVIEW"
@@ -486,6 +546,27 @@ def _valid_attestation_structure(attestation: Mapping[str, object]) -> bool:
         return False
     if attestation.get("status") == "ALLOW" and not _binds_evidence(attestation):
         return False
+    parsed_issued: datetime | None = None
+    if "issued_at" in attestation:
+        parsed_issued = _parse_iso_utc(attestation.get("issued_at"))
+        if parsed_issued is None:
+            return False
+    parsed_expires: datetime | None = None
+    if "expires_at" in attestation:
+        parsed_expires = _parse_iso_utc(attestation.get("expires_at"))
+        if parsed_expires is None:
+            return False
+    if parsed_issued is not None and parsed_expires is not None and parsed_issued > parsed_expires:
+        return False
+    if "repo" in attestation:
+        try:
+            _normalize_repo(attestation.get("repo"))
+        except ValueError:
+            return False
+    if "commit_sha" in attestation:
+        raw_sha = attestation.get("commit_sha")
+        if not isinstance(raw_sha, str) or not _COMMIT_SHA.fullmatch(raw_sha):
+            return False
     hash_fields = ("trace_manifest_hash", "trace_hash", "claims_hash", "factual_claims_hash", "safe_response_hash")
     return all(_is_optional_digest(inputs[key]) for key in ATTESTATION_INPUT_KEYS) and all(
         _is_optional_digest(attestation.get(field)) for field in hash_fields
@@ -497,6 +578,8 @@ def verify_attestation(
     *,
     signing_key: VerifyKey | None = None,
     expected_inputs: Mapping[str, str] | None = None,
+    expected_repo: str | None = None,
+    expected_commit_sha: str | None = None,
     now: datetime | None = None,
     check_expiry: bool = True,
 ) -> bool:
@@ -552,5 +635,10 @@ def verify_attestation(
             recorded = attested[key]
             if not isinstance(recorded, str) or not hmac.compare_digest(recorded, digest):
                 return False
+
+    if expected_repo is not None and not _repo_matches(attestation, expected_repo):
+        return False
+    if expected_commit_sha is not None and not _commit_matches(attestation, expected_commit_sha):
+        return False
 
     return not (check_expiry and is_attestation_expired(attestation, now=now))
