@@ -11,6 +11,7 @@ from typing import Any
 from ..claims import DEFAULT_COMMAND_TOOLS, DEFAULT_FILE_TOOLS, DEFAULT_TEST_RUNNERS, recorded_commands
 from ..normalizer import contains_secret
 from ..schema import NormalizedEvent
+from ..validation import loads_strict_json
 
 _FILE_PATH_KEYS: tuple[str, ...] = (
     "file_path",
@@ -66,8 +67,8 @@ def extract_first_file_path(raw_input: str | None) -> str | None:
     if not stripped.startswith("{"):
         return None
     try:
-        parsed = json.loads(stripped)
-    except json.JSONDecodeError:
+        parsed = loads_strict_json(stripped)
+    except (json.JSONDecodeError, ValueError):
         return None
     if not isinstance(parsed, Mapping):
         return None

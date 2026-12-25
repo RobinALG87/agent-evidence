@@ -5,6 +5,20 @@ All notable changes to `agent-evidence` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-25
+
+### Fixed
+- **PyPI extra install hints (`agent-evidence-core`):** Fixed remaining `pip install` hints in `mcp_server.py`, `signing.py`, and `SECURITY.md` to reference `agent-evidence-core[mcp]` / `agent-evidence-core[sign]`.
+- **Duplicate JSON key rejection:** Added shared `loads_strict_json()` (`object_pairs_hook`) and switched untrusted JSON parsing across verification, gate, policy, claims, commitment, normalizer, renderer, in-toto/DSSE, secondary verifier, and trace adapters to reject duplicate object keys fail-closed.
+- **Repository & commit SHA binding:** Normalized `repo` (trim whitespace, lowercase, strip trailing `/` and `.git`), validated `commit_sha` (lowercase hex, 7–64 chars), and added optional `expected_repo` / `expected_commit_sha` (`--expected-repo` / `--expected-commit-sha` on `verify-attestation`) failing closed with `REPO_MISMATCH` / `COMMIT_MISMATCH`.
+- **MCP response wire-size cap:** `_cap_mcp_response` now measures ASCII-escaped JSON wire bytes incrementally without materializing oversized strings, trims preserved fields (`error`, `reason_codes`, etc.) to stay within `max_bytes`, and falls back to `{"truncated": true}` if needed.
+- **RFC 8785 (JCS) number serialization:** Implemented ECMAScript `Number::toString(10)` formatting in `canonical_json` (`1.0 -> "1"`, `1e20 -> "100000000000000000000"`, `1e-6 -> "0.000001"`, `1e-7 -> "1e-7"`, `-0.0 -> "0"`, rejecting `NaN`/`Infinity`) while preserving UTF-16BE key ordering and integer serialization.
+- **Preserved signature failure codes:** `verify_release_attestation` now preserves `SIGNATURE_INVALID` and `SIGNATURE_MISSING` alongside `ATTESTATION_EXPIRED`, `SIGNATURE_REQUIRED`, `REPO_MISMATCH`, and `COMMIT_MISMATCH` instead of masking them.
+- **Outer/inner attestation metadata cross-check:** `_render_output_problems` now fails closed when `repo`, `commit_sha`, `issued_at`, or `expires_at` differ between the outer render attestation and embedded `decision.attestation`.
+- **Timestamp & optional-field validation:** Rejected `issued_at > expires_at`, malformed `issued_at`/`expires_at`, empty/control-char `repo`, and invalid `commit_sha` in both `compile_attestation` and `_valid_attestation_structure`; expiry checks now treat `now >= expires_at` as expired.
+- **NLI loader hardening:** `TransformerNliBackend` validates `revision` as a 40-character lowercase hex SHA before Hub loading, sets `trust_remote_code=False` and `use_safetensors=True`, and fails closed instead of falling back to unsafe pickle weights.
+- **Anomaly threshold single-read & validation:** `_policy_anomaly_threshold` now reads and strictly parses the policy file once (removing the internal TOCTOU double-read) and verifies `math.isfinite` and `> 0`; `_build_trace_result` fails closed on non-finite anomaly scores and documents strict `>` (`ANOMALY_THRESHOLD_EXCEEDED`).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

@@ -19,18 +19,18 @@ from agent_evidence.factual_verifier import DEFAULT_NLI_REVISION, TransformerNli
 def test_default_nli_revision_is_pinned_sha_and_passed_to_from_pretrained(monkeypatch):
     assert re.fullmatch(r"[0-9a-f]{40}", DEFAULT_NLI_REVISION)
 
-    calls: list[tuple[str, str, str | None]] = []
+    calls: list[tuple[str, str, str | None, dict[str, object]]] = []
 
     class FakeAutoTokenizer:
         @classmethod
-        def from_pretrained(cls, model_name: str, *, revision: str | None = None):
-            calls.append(("tokenizer", model_name, revision))
+        def from_pretrained(cls, model_name: str, *, revision: str | None = None, **kwargs: object):
+            calls.append(("tokenizer", model_name, revision, dict(kwargs)))
             return object()
 
     class FakeAutoModel:
         @classmethod
-        def from_pretrained(cls, model_name: str, *, revision: str | None = None):
-            calls.append(("model", model_name, revision))
+        def from_pretrained(cls, model_name: str, *, revision: str | None = None, **kwargs: object):
+            calls.append(("model", model_name, revision, dict(kwargs)))
             return type("FakeModel", (), {"eval": lambda self: None})()
 
     fake_transformers = types.ModuleType("transformers")
@@ -41,8 +41,13 @@ def test_default_nli_revision_is_pinned_sha_and_passed_to_from_pretrained(monkey
     TransformerNliBackend()
 
     assert calls == [
-        ("tokenizer", "cross-encoder/nli-deberta-v3-small", DEFAULT_NLI_REVISION),
-        ("model", "cross-encoder/nli-deberta-v3-small", DEFAULT_NLI_REVISION),
+        ("tokenizer", "cross-encoder/nli-deberta-v3-small", DEFAULT_NLI_REVISION, {"trust_remote_code": False}),
+        (
+            "model",
+            "cross-encoder/nli-deberta-v3-small",
+            DEFAULT_NLI_REVISION,
+            {"trust_remote_code": False, "use_safetensors": True},
+        ),
     ]
 
 

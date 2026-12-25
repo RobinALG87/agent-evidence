@@ -15,6 +15,7 @@ from .validation import (
     DEFAULT_MAX_FILE_BYTES,
     FAILURE_STATUSES,
     SUCCESS_STATUSES,
+    loads_strict_json,
     required_text,
     safe_read_text,
 )
@@ -206,9 +207,11 @@ def _structured_paths(event: NormalizedEvent) -> set[str]:
     if not event.input:
         return set()
     try:
-        parsed = json.loads(event.input)
+        parsed = loads_strict_json(event.input)
     except json.JSONDecodeError:
         parsed = event.input
+    except ValueError:
+        return set()
     if isinstance(parsed, str):
         return _patch_paths(parsed)
     return _paths_in_structure(parsed)
@@ -227,9 +230,11 @@ def recorded_commands(event: NormalizedEvent) -> set[str]:
     if not event.input:
         return set()
     try:
-        parsed = json.loads(event.input)
+        parsed = loads_strict_json(event.input)
     except json.JSONDecodeError:
         return {_normalize_command(event.input)}
+    except ValueError:
+        return set()
     if isinstance(parsed, str):
         return {_normalize_command(parsed)}
     commands: set[str] = set()
@@ -406,8 +411,8 @@ def check_claims_file(
     """Load a claim manifest from disk and verify it against normalized trace events."""
     content = safe_read_text(path, allowed_roots=allowed_roots, max_bytes=max_bytes)
     try:
-        raw = json.loads(content)
-    except json.JSONDecodeError as exc:
+        raw = loads_strict_json(content)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise ClaimValidationError("claims manifest contains invalid JSON") from exc
     return verify_claims(
         raw,

@@ -31,7 +31,7 @@ def _require_mcp() -> Any:
     if FastMCP is None:
         raise ImportError(
             "MCP server support requires the optional 'mcp' extra. "
-            "Install with: pip install \"agent-evidence[mcp]\""
+            "Install with: pip install \"agent-evidence-core[mcp]\""
         )
     return FastMCP
 
@@ -63,15 +63,76 @@ def _configured_max_mcp_response_bytes() -> int:
     return max(_MIN_MCP_RESPONSE_BYTES, parsed)
 
 
+def _wire_size(payload: object) -> int:
+    """Exact ASCII-escaped JSON wire byte size without materializing the full string."""
+    encoder = json.JSONEncoder(ensure_ascii=True, separators=(",", ":"), default=str)
+    return sum(len(chunk) for chunk in encoder.iterencode(payload))
+
+
+def _fit_string_value(base: dict[str, Any], key: str, value: str, limit: int) -> str | None:
+    """Return the longest prefix of ``value`` (+ '...') that keeps ``base[key]`` within ``limit`` bytes."""
+    suffix = "..."
+    candidate = dict(base)
+    candidate[key] = suffix
+    if _wire_size(candidate) > limit:
+        return None
+    lo, hi = 0, len(value)
+    best = suffix
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        trial = value[:mid] + suffix
+        candidate[key] = trial
+        if _wire_size(candidate) <= limit:
+            best = trial
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return best
+
+
+def _fit_list_value(base: dict[str, Any], key: str, items: list[Any], limit: int) -> list[Any] | None:
+    """Return the longest leading slice of ``items`` that keeps ``base[key]`` within ``limit`` bytes."""
+    kept: list[Any] = []
+    candidate = dict(base)
+    candidate[key] = kept
+    if _wire_size(candidate) > limit:
+        return None
+    for item in items:
+        trial = [*kept, item]
+        candidate[key] = trial
+        if _wire_size(candidate) <= limit:
+            kept = trial
+        else:
+            break
+    return kept if kept or not items else None
+
+
 def _cap_mcp_response(payload: dict[str, Any], *, max_bytes: int | None = None) -> dict[str, Any]:
     """Bound MCP JSON responses to prevent oversized payloads from flooding clients."""
     limit = _configured_max_mcp_response_bytes() if max_bytes is None else max_bytes
-    size = len(json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8"))
+    size = _wire_size(payload)
     if size <= limit:
         return payload
-    bounded: dict[str, Any] = {key: payload[key] for key in _PRESERVED_TRUNCATION_KEYS if key in payload}
-    bounded["truncated"] = True
-    bounded["original_bytes"] = size
+    bounded: dict[str, Any] = {"truncated": True, "original_bytes": size}
+    if _wire_size(bounded) > limit:
+        return {"truncated": True}
+    for key in _PRESERVED_TRUNCATION_KEYS:
+        if key not in payload:
+            continue
+        value = payload[key]
+        candidate = {**bounded, key: value}
+        if _wire_size(candidate) <= limit:
+            bounded[key] = value
+        elif isinstance(value, str):
+            fitted = _fit_string_value(bounded, key, value, limit)
+            if fitted is not None:
+                bounded[key] = fitted
+        elif isinstance(value, list):
+            fitted_list = _fit_list_value(bounded, key, value, limit)
+            if fitted_list is not None:
+                bounded[key] = fitted_list
+    if _wire_size(bounded) > limit:
+        return {"truncated": True}
     return bounded
 
 

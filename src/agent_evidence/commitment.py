@@ -13,7 +13,6 @@ recreate it with ``sha256sum``.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -21,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from .evidence import ATTESTATION_INPUT_KEYS
-from .validation import DEFAULT_MAX_FILE_BYTES, safe_read_bytes, safe_read_text
+from .validation import DEFAULT_MAX_FILE_BYTES, loads_strict_json, safe_read_bytes, safe_read_text
 
 COMMITMENT_SCHEMA_VERSION = "agent-evidence-commitment-1.0"
 # Without these three pinned, the decision is about bytes the agent could have chosen.
@@ -93,7 +92,7 @@ def commit_inputs(
 
 def load_commitment(path: str | Path, *, allowed_roots: Sequence[str | Path] | None = None) -> InputCommitment:
     content = safe_read_text(path, allowed_roots=allowed_roots, max_bytes=DEFAULT_MAX_FILE_BYTES)
-    return InputCommitment.from_mapping(json.loads(content))
+    return InputCommitment.from_mapping(loads_strict_json(content))
 
 
 def coerce_commitment(value: InputCommitment | Mapping[str, Any] | None) -> InputCommitment | None:

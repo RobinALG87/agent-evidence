@@ -11,7 +11,7 @@ from typing import Any
 from ..claims import DEFAULT_COMMAND_TOOLS, DEFAULT_FILE_TOOLS, DEFAULT_TEST_RUNNERS
 from ..errors import TraceValidationError
 from ..normalizer import normalize_events
-from ..validation import DEFAULT_MAX_FILE_BYTES, safe_read_text
+from ..validation import DEFAULT_MAX_FILE_BYTES, loads_strict_json, safe_read_text
 from ._types import ImportResult, suggest_claim_for_event
 
 _CLAUDE_TOOL_ALIASES: dict[str, str] = {
@@ -135,8 +135,8 @@ def parse_claude_code_jsonl(
         if not line.strip():
             continue
         try:
-            record = json.loads(line)
-        except json.JSONDecodeError as exc:
+            record = loads_strict_json(line)
+        except (json.JSONDecodeError, ValueError) as exc:
             raise TraceValidationError(f"line {line_number}: invalid JSON") from exc
         if not isinstance(record, Mapping):
             raise TraceValidationError(f"line {line_number}: record must be a JSON object")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, timezone
@@ -11,6 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from .checks import AuditPolicy
 from .claims import check_claims_file
 from .commitment import (
     INPUT_COMMITMENT_MISMATCH_REASON,
@@ -25,10 +27,13 @@ from .errors import (
     AgentEvidenceError,
     FactualClaimValidationError,
     PathSecurityError,
+    PolicyValidationError,
     ResponseManifestError,
     SecondaryVerifierError,
 )
 from .evidence import (
+    _commit_matches,
+    _repo_matches,
     compile_attestation,
     is_attestation_expired,
     section_hash,
@@ -40,9 +45,15 @@ from .normalizer import load_jsonl, parse_jsonl
 from .response_renderer import render_verified_response
 from .schema import NormalizedEvent
 from .secondary_verifier import GrokCliVerifier, OpenAICompatibleVerifier, ReviewItem, SecondaryVerifier
-from .service import audit_events, audit_trace, load_policy
+from .service import audit_events, audit_trace
 from .signing import SigningKey, VerifyKey
-from .validation import DEFAULT_MAX_FILE_BYTES, resolve_safe_path, safe_read_bytes, safe_read_text
+from .validation import (
+    DEFAULT_MAX_FILE_BYTES,
+    loads_strict_json,
+    resolve_safe_path,
+    safe_read_bytes,
+    safe_read_text,
+)
 
 
 def _effective_roots(allowed_roots: Sequence[str | Path] | None) -> list[Path] | None:
@@ -59,6 +70,8 @@ SIGNATURE_NOT_VERIFIED_REASON = "SIGNATURE_NOT_VERIFIED"
 ANOMALY_THRESHOLD_EXCEEDED_REASON = "ANOMALY_THRESHOLD_EXCEEDED"
 ATTESTATION_EXPIRED_REASON = "ATTESTATION_EXPIRED"
 SIGNATURE_REQUIRED_REASON = "SIGNATURE_REQUIRED"
+REPO_MISMATCH_REASON = "REPO_MISMATCH"
+COMMIT_MISMATCH_REASON = "COMMIT_MISMATCH"
 
 
 def _expiry_window(ttl_seconds: int | None) -> tuple[str | None, str | None]:
@@ -75,18 +88,17 @@ def _expiry_window(ttl_seconds: int | None) -> tuple[str | None, str | None]:
 
 
 def _policy_anomaly_threshold(policy_path: str | Path, roots: Sequence[str | Path] | None) -> float | None:
-    policy = load_policy(policy_path, allowed_roots=roots)
-    threshold = getattr(policy, "anomaly_review_threshold", None)
-    if isinstance(threshold, (int, float)) and not isinstance(threshold, bool):
-        return float(threshold)
+    content = safe_read_text(policy_path, allowed_roots=roots, max_bytes=DEFAULT_MAX_FILE_BYTES)
     try:
-        raw = json.loads(safe_read_text(policy_path, allowed_roots=roots, max_bytes=DEFAULT_MAX_FILE_BYTES))
-    except (OSError, PathSecurityError, UnicodeError, json.JSONDecodeError):
-        return None
-    if isinstance(raw, Mapping):
-        raw_threshold = raw.get("anomaly_review_threshold")
-        if isinstance(raw_threshold, (int, float)) and not isinstance(raw_threshold, bool):
-            return float(raw_threshold)
+        raw = loads_strict_json(content)
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise PolicyValidationError("policy file contains invalid JSON") from exc
+    policy = AuditPolicy.from_mapping(raw)
+    threshold = policy.anomaly_review_threshold
+    if isinstance(threshold, (int, float)) and not isinstance(threshold, bool):
+        value = float(threshold)
+        if math.isfinite(value) and value > 0.0:
+            return value
     return None
 
 
@@ -102,9 +114,12 @@ def _build_trace_result(
         anomaly = evidence.get("anomaly")
         if isinstance(anomaly, Mapping) and anomaly.get("enabled") is True:
             score = anomaly.get("score")
-            if isinstance(score, (int, float)) and not isinstance(score, bool) and float(score) > threshold:
-                status = "INSUFFICIENT_EVIDENCE"
-                anomaly_exceeded = True
+            if isinstance(score, (int, float)) and not isinstance(score, bool):
+                score_val = float(score)
+                # Strictly greater than (>) matches ANOMALY_THRESHOLD_EXCEEDED semantics.
+                if not math.isfinite(score_val) or score_val > threshold:
+                    status = "INSUFFICIENT_EVIDENCE"
+                    anomaly_exceeded = True
     result: dict[str, Any] = {"status": status, "evidence": evidence}
     if anomaly_exceeded:
         result["anomaly_exceeded"] = True
@@ -304,8 +319,8 @@ def verify_evidence_manifest(
     roots = _effective_roots(allowed_roots)
     try:
         content = safe_read_text(bundle_path, allowed_roots=roots, max_bytes=DEFAULT_MAX_FILE_BYTES)
-        raw = json.loads(content)
-    except (FileNotFoundError, PathSecurityError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raw = loads_strict_json(content)
+    except (FileNotFoundError, PathSecurityError, OSError, UnicodeError, ValueError) as exc:
         return {"status": "INSUFFICIENT_EVIDENCE", "manifest_valid": False, "error": str(exc)}
     if not isinstance(raw, Mapping):
         return {"status": "FAIL", "manifest_valid": False, "signature": "absent"}
@@ -441,6 +456,9 @@ def _render_output_problems(
         outer_reasons[: len(inner_reasons)] != inner_reasons
     ):
         problems.append("render reason_codes drop reasons from the embedded decision")
+    for field in ("repo", "commit_sha", "issued_at", "expires_at"):
+        if (field in attestation) != (field in inner) or attestation.get(field) != inner.get(field):
+            problems.append(f"render {field} differs from the embedded decision")
     return problems, inner_state
 
 
@@ -450,6 +468,8 @@ def verify_release_attestation(
     allowed_roots: Sequence[str | Path] | None = None,
     signing_key: VerifyKey | None = None,
     input_paths: Mapping[str, str | Path] | None = None,
+    expected_repo: str | None = None,
+    expected_commit_sha: str | None = None,
     now: datetime | None = None,
     require_signature: bool = False,
 ) -> dict[str, object]:
@@ -475,8 +495,8 @@ def verify_release_attestation(
             expected_inputs[name] = digest
     try:
         content = safe_read_text(attestation_path, allowed_roots=roots, max_bytes=DEFAULT_MAX_FILE_BYTES)
-        raw = json.loads(content)
-    except (FileNotFoundError, PathSecurityError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raw = loads_strict_json(content)
+    except (FileNotFoundError, PathSecurityError, OSError, UnicodeError, ValueError) as exc:
         return {"status": "INSUFFICIENT_EVIDENCE", "attestation_valid": False, "error": str(exc)}
 
     if isinstance(raw, Mapping) and "attestation" in raw:
@@ -504,14 +524,29 @@ def verify_release_attestation(
         if inner_state == "invalid" or (inner_state == "absent" and state != "absent"):
             bound_mismatch = True
             problems.append(f"embedded decision signature is {inner_state}")
-    expired = is_attestation_expired(attestation, now=now)
-    if not expired and scope == "render_output" and isinstance(raw, Mapping):
+    inner_att: Mapping[str, object] | None = None
+    if scope == "render_output" and isinstance(raw, Mapping):
         decision_obj = raw.get("decision")
-        inner_att = decision_obj.get("attestation") if isinstance(decision_obj, Mapping) else None
-        if isinstance(inner_att, Mapping) and is_attestation_expired(inner_att, now=now):
-            expired = True
+        candidate = decision_obj.get("attestation") if isinstance(decision_obj, Mapping) else None
+        if isinstance(candidate, Mapping):
+            inner_att = candidate
+    expired = is_attestation_expired(attestation, now=now)
+    if not expired and inner_att is not None and is_attestation_expired(inner_att, now=now):
+        expired = True
     if expired:
         problems.append(ATTESTATION_EXPIRED_REASON)
+    repo_mismatch = expected_repo is not None and (
+        not _repo_matches(attestation, expected_repo)
+        or (inner_att is not None and not _repo_matches(inner_att, expected_repo))
+    )
+    if repo_mismatch:
+        problems.append(REPO_MISMATCH_REASON)
+    commit_mismatch = expected_commit_sha is not None and (
+        not _commit_matches(attestation, expected_commit_sha)
+        or (inner_att is not None and not _commit_matches(inner_att, expected_commit_sha))
+    )
+    if commit_mismatch:
+        problems.append(COMMIT_MISMATCH_REASON)
     sig_missing_required = require_signature and state != "verified"
     if sig_missing_required:
         problems.append(SIGNATURE_REQUIRED_REASON)
@@ -543,19 +578,27 @@ def verify_release_attestation(
             "issued by the MCP server for inputs the agent chose: re-hash every bound input "
             "(--input-file) from trusted files before treating ALLOW as a release"
         )
+    sig_status, sig_reasons = _signature_verdict(state, signing_key)
     if problems:
-        reasons = []
+        reasons: list[str] = []
         if not hash_ok:
             reasons.append("ATTESTATION_INVALID")
         elif bound_mismatch:
             reasons.append("BOUND_CONTENT_MISMATCH")
-        if expired:
+        for sig_reason in sig_reasons:
+            if sig_reason in {"SIGNATURE_INVALID", "SIGNATURE_MISSING"} and sig_reason not in reasons:
+                reasons.append(sig_reason)
+        if repo_mismatch and REPO_MISMATCH_REASON not in reasons:
+            reasons.append(REPO_MISMATCH_REASON)
+        if commit_mismatch and COMMIT_MISMATCH_REASON not in reasons:
+            reasons.append(COMMIT_MISMATCH_REASON)
+        if expired and ATTESTATION_EXPIRED_REASON not in reasons:
             reasons.append(ATTESTATION_EXPIRED_REASON)
-        if sig_missing_required:
+        if sig_missing_required and SIGNATURE_REQUIRED_REASON not in reasons:
             reasons.append(SIGNATURE_REQUIRED_REASON)
         status = "FAIL"
     else:
-        status, reasons = _signature_verdict(state, signing_key)
+        status, reasons = sig_status, sig_reasons
     result: dict[str, object] = {
         "status": status,
         "attestation_valid": status == "PASS",
@@ -670,7 +713,7 @@ def check_factual_claims(
     roots = _effective_roots(allowed_roots)
     try:
         content = safe_read_text(claims_path, allowed_roots=roots, max_bytes=DEFAULT_MAX_FILE_BYTES)
-        raw = json.loads(content)
+        raw = loads_strict_json(content)
         if not isinstance(raw, Mapping):
             raise FactualClaimValidationError("factual claim manifest must be a JSON object")
         backend = nli_backend if nli_backend is not None else _get_nli_backend()

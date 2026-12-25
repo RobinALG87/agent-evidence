@@ -3,7 +3,7 @@
 HMAC is symmetric: whoever can verify can also forge, so every verifier must hold the secret.
 Ed25519 separates the two: CI signs with a private key, and anyone holding the public key can
 verify without being able to sign. Ed25519 uses the ``cryptography`` package
-(``pip install "agent-evidence[sign]"``); nothing here implements the curve itself.
+(``pip install "agent-evidence-core[sign]"``); nothing here implements the curve itself.
 
 The algorithm is always chosen by the *verifier's key type*, never by the ``algorithm`` field of
 the artifact, so an artifact cannot switch a verifier holding a public key over to HMAC (and use
@@ -28,7 +28,7 @@ HMAC_ALGORITHM = "hmac-sha256"
 ED25519_ALGORITHM = "ed25519"
 _HMAC_HEX = re.compile(r"[0-9a-f]{64}")
 _ED25519_HEX = re.compile(r"[0-9a-f]{128}")
-_INSTALL_HINT = 'Ed25519 needs the optional dependency: pip install "agent-evidence[sign]"'
+_INSTALL_HINT = 'Ed25519 needs the optional dependency: pip install "agent-evidence-core[sign]"'
 
 
 class SigningUnavailableError(AgentEvidenceError, RuntimeError):

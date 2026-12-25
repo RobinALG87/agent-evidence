@@ -12,7 +12,7 @@ from typing import Any
 
 from .errors import TraceValidationError
 from .schema import NormalizedEvent
-from .validation import DEFAULT_MAX_FILE_BYTES, required_text, safe_read_text
+from .validation import DEFAULT_MAX_FILE_BYTES, loads_strict_json, required_text, safe_read_text
 
 # Every quantifier below is bounded or anchored on a literal so matching stays linear in the
 # input size; traces can be up to DEFAULT_MAX_FILE_BYTES and are attacker-influenced.
@@ -159,8 +159,8 @@ def parse_jsonl(content: str) -> list[NormalizedEvent]:
         if not line.strip():
             continue
         try:
-            raw = json.loads(line)
-        except json.JSONDecodeError as exc:
+            raw = loads_strict_json(line)
+        except (json.JSONDecodeError, ValueError) as exc:
             raise TraceValidationError(f"line {line_number}: invalid JSON") from exc
         event = _normalize(raw, line_number)
         identity = (event.run_id, event.sequence)

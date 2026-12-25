@@ -14,7 +14,7 @@ from typing import Any, Protocol
 from .claims import ALLOWED_ACTION_EVENT_TYPES
 from .errors import FactualClaimValidationError, PathSecurityError
 from .schema import NormalizedEvent
-from .validation import DEFAULT_MAX_FILE_BYTES, required_text, safe_read_text
+from .validation import DEFAULT_MAX_FILE_BYTES, loads_strict_json, required_text, safe_read_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,6 +268,7 @@ def _valid_provenance(
 
 
 DEFAULT_NLI_REVISION = "fa2804872c3b4bd748f38c0185cc85775361e735"
+_FULL_COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 class TransformerNliBackend:
@@ -282,12 +283,28 @@ class TransformerNliBackend:
         model: Any | None = None,
     ) -> None:
         if tokenizer is None or model is None:
+            if not isinstance(revision, str) or not _FULL_COMMIT_SHA.fullmatch(revision):
+                raise ValueError("NLI model revision must be a 40-character lowercase hex commit SHA")
             try:
                 from transformers import AutoModelForSequenceClassification, AutoTokenizer
             except ImportError as exc:  # pragma: no cover - depends on optional installation
                 raise RuntimeError("install the 'nli' optional dependencies to use factual verification") from exc
-            tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
-            model = AutoModelForSequenceClassification.from_pretrained(model_name, revision=revision)
+            tokenizer = AutoTokenizer.from_pretrained(
+                model_name,
+                revision=revision,
+                trust_remote_code=False,
+            )
+            try:
+                model = AutoModelForSequenceClassification.from_pretrained(
+                    model_name,
+                    revision=revision,
+                    trust_remote_code=False,
+                    use_safetensors=True,
+                )
+            except (ImportError, OSError, ValueError) as exc:
+                raise RuntimeError(
+                    "failed to load NLI model with safetensors enabled (refusing unsafe pickle fallback)"
+                ) from exc
         self.tokenizer = tokenizer
         self.model = model
         if hasattr(self.model, "eval"):
@@ -470,8 +487,8 @@ def verify_factual_claims_file(
     """Load a factual claims manifest from disk and verify it."""
     content = safe_read_text(path, allowed_roots=allowed_roots, max_bytes=max_bytes)
     try:
-        raw = json.loads(content)
-    except json.JSONDecodeError as exc:
+        raw = loads_strict_json(content)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise FactualClaimValidationError("factual claim manifest contains invalid JSON") from exc
     return verify_factual_claims(
         raw,

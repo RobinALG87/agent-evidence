@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .errors import SecondaryVerifierError
+from .validation import loads_strict_json
 
 GrokVerifierError = SecondaryVerifierError
 
@@ -130,16 +131,16 @@ class GrokCliVerifier:
                 f"secondary verifier failed with exit code {completed.returncode}: {detail[:300]}"
             )
         try:
-            outer = json.loads(completed.stdout)
+            outer = loads_strict_json(completed.stdout)
             if not isinstance(outer, dict):
                 raise TypeError("outer payload must be a JSON object")
             structured = outer.get("structuredOutput")
             if not isinstance(structured, dict):
-                structured = json.loads(outer["text"])
+                structured = loads_strict_json(outer["text"])
             if not isinstance(structured, dict):
                 raise TypeError("structured output must be a JSON object")
             results = structured["results"]
-        except (KeyError, TypeError, AttributeError, json.JSONDecodeError) as exc:
+        except (KeyError, TypeError, AttributeError, ValueError) as exc:
             raise SecondaryVerifierError("secondary verifier returned invalid structured output") from exc
         if not isinstance(results, list):
             raise SecondaryVerifierError("secondary verifier results must be a list")
@@ -228,18 +229,18 @@ class OpenAICompatibleVerifier:
         url = f"{self.base_url}/chat/completions"
         raw_bytes = self.transport(url, headers, json.dumps(payload).encode("utf-8"), self.timeout_seconds)
         try:
-            outer = json.loads(raw_bytes.decode("utf-8"))
+            outer = loads_strict_json(raw_bytes.decode("utf-8"))
             if not isinstance(outer, dict):
                 raise TypeError("response must be a JSON object")
             choices = outer["choices"]
             if not isinstance(choices, list) or not choices:
                 raise TypeError("choices must be a non-empty list")
             content = choices[0]["message"]["content"]
-            structured = json.loads(content) if isinstance(content, str) else content
+            structured = loads_strict_json(content) if isinstance(content, str) else content
             if not isinstance(structured, dict):
                 raise TypeError("structured output must be a JSON object")
             results = structured["results"]
-        except (KeyError, IndexError, TypeError, AttributeError, UnicodeError, json.JSONDecodeError) as exc:
+        except (KeyError, IndexError, TypeError, AttributeError, UnicodeError, ValueError) as exc:
             raise SecondaryVerifierError("secondary verifier returned invalid JSON response") from exc
 
         if not isinstance(results, list):

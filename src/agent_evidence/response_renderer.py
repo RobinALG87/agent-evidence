@@ -15,7 +15,7 @@ from typing import Any
 
 from .errors import ResponseManifestError
 from .normalizer import contains_secret
-from .validation import DEFAULT_MAX_FILE_BYTES, safe_read_text
+from .validation import DEFAULT_MAX_FILE_BYTES, loads_strict_json, safe_read_text
 
 
 def _statement_hash(text: str) -> str:
@@ -113,7 +113,7 @@ def render_verified_response(
     """Load a response manifest from disk and emit only hash-bound grounded segments."""
     content = safe_read_text(response_manifest_path, allowed_roots=allowed_roots, max_bytes=max_bytes)
     try:
-        raw = json.loads(content)
-    except json.JSONDecodeError as exc:
+        raw = loads_strict_json(content)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise ResponseManifestError("response manifest contains invalid JSON") from exc
     return render_verified_segments(raw, action_result, factual_result)

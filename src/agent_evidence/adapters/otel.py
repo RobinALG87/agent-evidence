@@ -11,7 +11,7 @@ from typing import Any
 from ..claims import DEFAULT_COMMAND_TOOLS, DEFAULT_FILE_TOOLS, DEFAULT_TEST_RUNNERS
 from ..errors import TraceValidationError
 from ..normalizer import normalize_events
-from ..validation import DEFAULT_MAX_FILE_BYTES, safe_read_text
+from ..validation import DEFAULT_MAX_FILE_BYTES, loads_strict_json, safe_read_text
 from ._types import ImportResult, suggest_claim_for_event
 
 
@@ -206,7 +206,7 @@ def parse_otel_json(
 
     payload: Any
     try:
-        payload = json.loads(stripped)
+        payload = loads_strict_json(stripped)
     except json.JSONDecodeError as exc:
         # Fallback: newline-delimited JSON spans
         lines = [line for line in stripped.splitlines() if line.strip()]
@@ -215,12 +215,14 @@ def parse_otel_json(
         parsed_lines: list[Any] = []
         for line_number, line in enumerate(lines, 1):
             try:
-                parsed_lines.append(json.loads(line))
-            except json.JSONDecodeError as line_exc:
+                parsed_lines.append(loads_strict_json(line))
+            except (json.JSONDecodeError, ValueError) as line_exc:
                 raise TraceValidationError(
                     f"line {line_number}: invalid OpenTelemetry JSON"
                 ) from line_exc
         payload = parsed_lines
+    except ValueError as exc:
+        raise TraceValidationError(f"invalid OpenTelemetry JSON: {exc}") from exc
 
     spans = _extract_spans(payload)
     default_run_id = run_id.strip() if isinstance(run_id, str) and run_id.strip() else "otel-trace"

@@ -12,6 +12,7 @@ from collections.abc import Mapping
 
 from .evidence import canonical_json
 from .signing import Ed25519PrivateKey, Ed25519PublicKey, SigningKey, VerifyKey, hmac_key_bytes, validate_signing_key
+from .validation import loads_strict_json
 
 INTOTO_STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
 AGENT_EVIDENCE_PREDICATE_TYPE = "https://agent-evidence.dev/attestation/v1"
@@ -220,8 +221,8 @@ def verify_dsse_envelope(
         return False, None
 
     try:
-        decoded = json.loads(payload_bytes.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        decoded = loads_strict_json(payload_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
         return False, None
 
     if not isinstance(decoded, dict):
