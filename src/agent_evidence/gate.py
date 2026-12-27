@@ -36,7 +36,7 @@ from .evidence import (
     _repo_matches,
     compile_attestation,
     is_attestation_expired,
-    section_hash,
+    section_matches,
     verify_attestation,
     verify_manifest,
 )
@@ -376,7 +376,7 @@ def _bound_section_problems(output: Mapping[str, Any], attestation: Mapping[str,
     """Problems with the decision sections (trace/claims/factual/inputs) a gate output carries."""
     problems: list[str] = []
     trace = output.get("trace")
-    if section_hash(trace) != attestation.get("trace_hash"):
+    if not section_matches(trace, attestation.get("trace_hash")):
         problems.append("trace section does not match attestation")
     evidence = trace.get("evidence") if isinstance(trace, Mapping) else None
     manifest_hash = evidence.get("manifest_hash") if isinstance(evidence, Mapping) else None
@@ -384,9 +384,9 @@ def _bound_section_problems(output: Mapping[str, Any], attestation: Mapping[str,
         problems.append("trace manifest_hash does not match attestation")
     if isinstance(evidence, Mapping) and not verify_manifest(evidence):
         problems.append("trace evidence bundle fails its own manifest_hash")
-    if section_hash(output.get("claims")) != attestation.get("claims_hash"):
+    if not section_matches(output.get("claims"), attestation.get("claims_hash")):
         problems.append("claims section does not match attestation")
-    if section_hash(output.get("factual_claims")) != attestation.get("factual_claims_hash"):
+    if not section_matches(output.get("factual_claims"), attestation.get("factual_claims_hash")):
         problems.append("factual_claims section does not match attestation")
     inputs = output.get("inputs")
     attested_inputs = attestation.get("inputs")
@@ -429,7 +429,7 @@ def _render_output_problems(
         problems.append("status does not match attestation")
     if output.get("reason_codes") != attestation.get("reason_codes"):
         problems.append("reason_codes do not match attestation")
-    if section_hash(output.get("safe_response")) != attestation.get("safe_response_hash"):
+    if not section_matches(output.get("safe_response"), attestation.get("safe_response_hash")):
         problems.append("safe_response does not match attestation")
     decision = output.get("decision")
     inner = decision.get("attestation") if isinstance(decision, Mapping) else None

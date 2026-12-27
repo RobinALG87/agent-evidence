@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,9 @@ APPROVED_STATES: frozenset[str] = frozenset({"approved", "granted"})
 APPROVAL_GAP_STATES: frozenset[str] = frozenset({"missing", "denied"})
 
 DEFAULT_MAX_FILE_BYTES: int = 10 * 1024 * 1024  # 10 MiB
+# A fixed limit well below the interpreter's recursion limit, so the same file is judged the same
+# way on every Python version and nothing downstream can hit RecursionError.
+MAX_JSON_DEPTH: int = 128
 
 
 def required_text(
@@ -89,9 +93,56 @@ def _no_duplicate_keys_hook(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def loads_strict_json(text: str) -> Any:
-    """Parse JSON while rejecting duplicate object keys."""
-    return json.loads(text, object_pairs_hook=_no_duplicate_keys_hook)
+# A lone surrogate can only enter through a \uD800-\uDFFF escape: decoded UTF-8 never holds one.
+_SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
+
+def _check_depth(value: Any) -> None:
+    stack: list[tuple[Any, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if not isinstance(item, (dict, list)):
+            continue
+        if depth > MAX_JSON_DEPTH:
+            raise ValueError(f"JSON is nested deeper than {MAX_JSON_DEPTH} levels")
+        children = item.values() if isinstance(item, dict) else item
+        stack.extend((child, depth + 1) for child in children)
+
+
+def _clean_surrogates(value: Any, replace: bool) -> Any:
+    """Replace lone surrogates with U+FFFD, or raise ValueError when ``replace`` is False."""
+    if isinstance(value, str):
+        if _SURROGATE.search(value) is None:
+            return value
+        if not replace:
+            raise ValueError("JSON string contains an unpaired surrogate")
+        return _SURROGATE.sub("\ufffd", value)
+    if isinstance(value, list):
+        return [_clean_surrogates(item, replace) for item in value]
+    if isinstance(value, dict):
+        return _no_duplicate_keys_hook(
+            [(_clean_surrogates(key, replace), _clean_surrogates(item, replace)) for key, item in value.items()]
+        )
+    return value
+
+
+def loads_strict_json(text: str, *, replace_surrogates: bool = False) -> Any:
+    """Parse JSON, raising ValueError on duplicate keys, excessive nesting or lone surrogates.
+
+    Lone surrogates cannot be encoded as UTF-8, hence never hashed. Importers of third-party
+    transcripts, where truncated output can split a surrogate pair, pass
+    ``replace_surrogates=True`` to turn them into U+FFFD instead.
+    """
+    try:
+        value = json.loads(text, object_pairs_hook=_no_duplicate_keys_hook)
+    except RecursionError as exc:
+        raise ValueError(f"JSON is nested deeper than {MAX_JSON_DEPTH} levels") from exc
+    if text.count("[") + text.count("{") > MAX_JSON_DEPTH:
+        _check_depth(value)
+    if _SURROGATE_ESCAPE.search(text) is not None:
+        value = _clean_surrogates(value, replace_surrogates)
+    return value
 
 
 def safe_read_text(

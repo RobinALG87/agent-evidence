@@ -4,8 +4,9 @@
 Runs outside model control when Claude Code attempts to finish a turn:
 - Reads hook JSON from stdin (`transcript_path`, `stop_hook_active`, `cwd`).
 - Exits 0 immediately if `stop_hook_active` is truthy (loop guard).
-- Confines `transcript_path` inside `cwd` (plus `AGENT_EVIDENCE_ROOT`, or
-  `~/.claude/projects` when `AGENT_EVIDENCE_ALLOW_TRANSCRIPT_OUTSIDE_CWD=1`).
+- Confines `transcript_path` to where Claude Code stores transcripts (`~/.claude/projects`, or
+  `$CLAUDE_CONFIG_DIR/projects`), `cwd` and `AGENT_EVIDENCE_ROOT`. Set
+  `AGENT_EVIDENCE_ALLOW_TRANSCRIPT_OUTSIDE_CWD=0` to leave out the Claude Code directory.
 - Imports the session transcript with `load_claude_code_jsonl` and verifies
   completion claims with `verify_claims`.
 - Exits 2 with an actionable reason on stderr when any completion claim is
@@ -16,7 +17,6 @@ Runs outside model control when Claude Code attempts to finish a turn:
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -30,11 +30,12 @@ try:
         DEFAULT_COMMAND_TOOLS,
         DEFAULT_FILE_TOOLS,
         DEFAULT_TEST_RUNNERS,
+        recorded_commands,
         verify_claims,
     )
     from agent_evidence.errors import AgentEvidenceError
     from agent_evidence.schema import NormalizedEvent
-    from agent_evidence.validation import FAILURE_STATUSES
+    from agent_evidence.validation import FAILURE_STATUSES, loads_strict_json
 except ImportError:  # pragma: no cover - fallback for direct repo checkout execution
     _SRC_DIR = Path(__file__).resolve().parents[2] / "src"
     if _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
@@ -45,14 +46,17 @@ except ImportError:  # pragma: no cover - fallback for direct repo checkout exec
         DEFAULT_COMMAND_TOOLS,
         DEFAULT_FILE_TOOLS,
         DEFAULT_TEST_RUNNERS,
+        recorded_commands,
         verify_claims,
     )
     from agent_evidence.errors import AgentEvidenceError
     from agent_evidence.schema import NormalizedEvent
-    from agent_evidence.validation import FAILURE_STATUSES
+    from agent_evidence.validation import FAILURE_STATUSES, loads_strict_json
 
 EXIT_ALLOW = 0
 EXIT_BLOCK = 2
+# Long sessions outgrow the 10 MiB default for gate inputs; the transcript is read once, locally.
+MAX_TRANSCRIPT_BYTES = 200 * 1024 * 1024
 
 
 def _allowed_roots(cwd: Any, env: Mapping[str, str]) -> list[Path]:
@@ -62,8 +66,9 @@ def _allowed_roots(cwd: Any, env: Mapping[str, str]) -> list[Path]:
         roots.append(Path(env_root))
     if isinstance(cwd, str) and cwd.strip():
         roots.append(Path(cwd.strip()))
-    if env.get("AGENT_EVIDENCE_ALLOW_TRANSCRIPT_OUTSIDE_CWD", "").strip() == "1":
-        roots.append(Path.home() / ".claude" / "projects")
+    if env.get("AGENT_EVIDENCE_ALLOW_TRANSCRIPT_OUTSIDE_CWD", "").strip() != "0":
+        config_dir = env.get("CLAUDE_CONFIG_DIR", "").strip()
+        roots.append((Path(config_dir) if config_dir else Path.home() / ".claude") / "projects")
     if not roots:
         roots.append(Path.cwd())
     return roots
@@ -119,7 +124,7 @@ def _unresolved_failure_claims(events: Sequence[NormalizedEvent]) -> list[dict[s
                         "statement": f"Latest file tool '{tool_name}' failed at sequence {event.sequence}",
                     }
                 )
-        elif tool_name in DEFAULT_COMMAND_TOOLS:
+        elif tool_name in DEFAULT_COMMAND_TOOLS and len(recorded_commands(event)) == 1:
             claims.append(
                 {
                     "id": claim_id,
@@ -127,6 +132,7 @@ def _unresolved_failure_claims(events: Sequence[NormalizedEvent]) -> list[dict[s
                     "run_id": event.run_id,
                     "tool_name": tool_name,
                     "event_sequence": event.sequence,
+                    "command": next(iter(recorded_commands(event))),
                     "statement": f"Latest command '{tool_name}' failed at sequence {event.sequence}",
                 }
             )
@@ -165,6 +171,15 @@ def _select_claims_for_verification(
     return claims
 
 
+def _target(claim: Mapping[str, Any] | None) -> str:
+    """The command, file or tool a claim is about (secrets already redacted), on one short line."""
+    if claim is None:
+        return ""
+    text = str(claim.get("command") or claim.get("file_path") or claim.get("tool_name") or "")
+    text = "".join(ch for ch in " ".join(text.split()) if ch.isprintable())
+    return f" [{text[:77] + '...' if len(text) > 80 else text}]" if text else ""
+
+
 def evaluate_stop_hook(
     payload: Any,
     *,
@@ -188,6 +203,7 @@ def evaluate_stop_hook(
             transcript_path.strip(),
             suggest_claims=True,
             allowed_roots=roots,
+            max_bytes=MAX_TRANSCRIPT_BYTES,
         )
     except (FileNotFoundError, AgentEvidenceError, ValueError, OSError, UnicodeError) as exc:
         return EXIT_BLOCK, f"agent-evidence stop-hook blocked: failed to load transcript ({exc})."
@@ -212,8 +228,10 @@ def evaluate_stop_hook(
     if not problems:
         return EXIT_ALLOW, ""
 
+    claims_by_id = {claim["id"]: claim for claim in claims}
     details = "; ".join(
         f"{item.get('kind')}#{item.get('event_sequence')}={item.get('status')}({item.get('reason_code')})"
+        + _target(claims_by_id.get(item.get("id")))
         for item in problems[:5]
     )
     suffix = f" (+{len(problems) - 5} more)" if len(problems) > 5 else ""
@@ -230,8 +248,8 @@ def main() -> int:
         print("agent-evidence stop-hook blocked: empty hook stdin.", file=sys.stderr)
         return EXIT_BLOCK
     try:
-        payload = json.loads(raw_stdin)
-    except json.JSONDecodeError as exc:
+        payload = loads_strict_json(raw_stdin, replace_surrogates=True)
+    except ValueError as exc:
         print(f"agent-evidence stop-hook blocked: invalid JSON on stdin ({exc}).", file=sys.stderr)
         return EXIT_BLOCK
 

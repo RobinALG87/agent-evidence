@@ -206,7 +206,7 @@ def parse_otel_json(
 
     payload: Any
     try:
-        payload = loads_strict_json(stripped)
+        payload = loads_strict_json(stripped, replace_surrogates=True)
     except json.JSONDecodeError as exc:
         # Fallback: newline-delimited JSON spans
         lines = [line for line in stripped.splitlines() if line.strip()]
@@ -215,7 +215,7 @@ def parse_otel_json(
         parsed_lines: list[Any] = []
         for line_number, line in enumerate(lines, 1):
             try:
-                parsed_lines.append(loads_strict_json(line))
+                parsed_lines.append(loads_strict_json(line, replace_surrogates=True))
             except (json.JSONDecodeError, ValueError) as line_exc:
                 raise TraceValidationError(
                     f"line {line_number}: invalid OpenTelemetry JSON"

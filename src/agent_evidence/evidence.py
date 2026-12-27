@@ -7,7 +7,7 @@ import hmac
 import json
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict
 from datetime import datetime, timezone
 
@@ -139,6 +139,56 @@ def canonical_json(value: object) -> str:
     return _jcs_dumps(value)
 
 
+def _legacy_normalize(value: object) -> object:
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            raise ValueError("canonical JSON does not allow NaN or Infinity")
+        return 0 if value == 0.0 and math.copysign(1.0, value) < 0 else value
+    if isinstance(value, Mapping):
+        if not all(isinstance(key, str) for key in value):
+            raise TypeError("canonical JSON object keys must be strings")
+        ordered = sorted(value.items(), key=lambda pair: pair[0].encode("utf-16-be"))
+        return {key: _legacy_normalize(item) for key, item in ordered}
+    if isinstance(value, (list, tuple)):
+        return [_legacy_normalize(item) for item in value]
+    return value
+
+
+def _legacy_canonical_json(value: object) -> str:
+    """Canonical JSON as written by v1.0.0, which kept Python float formatting (``0.0``, ``1e-07``).
+
+    Verification only: v1.0.1 changed the number format without a new schema version, so artifacts
+    issued by v1.0.0 can only be checked against this form. New artifacts never use it.
+    """
+    return json.dumps(_legacy_normalize(value), separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+# Forms accepted when verifying schema 1.0 artifacts, current one first. Both are
+# deterministic encodings of the same parsed content, so accepting either proves the same thing.
+_VERIFY_CANONICALIZERS: tuple[Callable[[object], str], ...] = (canonical_json, _legacy_canonical_json)
+
+
+def _matching_canonicalizer(value: object, digest: object) -> Callable[[object], str] | None:
+    """The canonical form whose SHA-256 over ``value`` is ``digest``, or None."""
+    if not isinstance(digest, str) or not _HEX_DIGEST.fullmatch(digest):
+        return None
+    for canonicalize in _VERIFY_CANONICALIZERS:
+        try:
+            actual = hashlib.sha256(canonicalize(value).encode("utf-8")).hexdigest()
+        except (TypeError, ValueError, RecursionError):
+            return None
+        if hmac.compare_digest(actual, digest):
+            return canonicalize
+    return None
+
+
+def section_matches(value: object, digest: object) -> bool:
+    """True when ``digest`` is the bound hash of a result section (None binds only None)."""
+    if value is None or digest is None:
+        return value is None and digest is None
+    return _matching_canonicalizer(value, digest) is not None
+
+
 def _hash(value: object) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
@@ -174,11 +224,13 @@ def _valid_verify_key(key: object) -> bool:
     return False
 
 
-def _signature_matches(unsigned: Mapping[str, object], sig: object, key: VerifyKey) -> bool:
+def _signature_matches(
+    unsigned: Mapping[str, object], sig: object, key: VerifyKey, canonicalize: Callable[[object], str]
+) -> bool:
     if not isinstance(sig, Mapping):
         return False
     try:
-        message = canonical_json(unsigned).encode("utf-8")
+        message = canonicalize(unsigned).encode("utf-8")
     except (TypeError, ValueError):
         return False
     return verify_bytes(message, sig.get("algorithm"), sig.get("value"), key)
@@ -282,11 +334,8 @@ def verify_manifest(
         for key, value in bundle.items()
         if key not in {"manifest_hash", "signature"}
     }
-    try:
-        expected_hash = _hash(without_integrity)
-    except (TypeError, ValueError):
-        return False
-    if not hmac.compare_digest(supplied_hash, expected_hash):
+    canonicalize = _matching_canonicalizer(without_integrity, supplied_hash)
+    if canonicalize is None:
         return False
 
     if signing_key is not None:
@@ -294,7 +343,7 @@ def verify_manifest(
         if not isinstance(sig, Mapping) or not set(sig).issubset({"algorithm", "value"}):
             return False
         unsigned = {key: value for key, value in bundle.items() if key != "signature"}
-        if not _signature_matches(unsigned, sig, signing_key):
+        if not _signature_matches(unsigned, sig, signing_key, canonicalize):
             return False
 
     return True
@@ -603,11 +652,8 @@ def verify_attestation(
         for key, value in attestation.items()
         if key not in {"attestation_hash", "signature"}
     }
-    try:
-        expected_hash = _hash(without_integrity)
-    except (TypeError, ValueError):
-        return False
-    if not hmac.compare_digest(supplied_hash, expected_hash):
+    canonicalize = _matching_canonicalizer(without_integrity, supplied_hash)
+    if canonicalize is None:
         return False
 
     if signing_key is not None:
@@ -622,7 +668,7 @@ def verify_attestation(
             except ValueError:
                 return False
         unsigned = {key: value for key, value in attestation.items() if key != "signature"}
-        if not _signature_matches(unsigned, sig, signing_key):
+        if not _signature_matches(unsigned, sig, signing_key, canonicalize):
             return False
 
     if expected_inputs is not None:

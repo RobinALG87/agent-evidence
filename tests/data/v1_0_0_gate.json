@@ -1,0 +1,193 @@
+{
+  "attestation": {
+    "attestation_hash": "80910e99c513f320e8d8ce18510d1ec721049ba79d3ce75b94873106e1c921dc",
+    "claims_hash": "af8c59d0a206db84b98a637d4a45959cf65dba3c6a0e9a09300eda04a4d7363d",
+    "committed_inputs": [],
+    "factual_claims_hash": null,
+    "inputs": {
+      "baseline": "9171821df2b9a57490fb54bea192c7c8d0b1e60b66940388fc9e2100a157e0dc",
+      "claims_manifest": "d0607292b4deb21ffb346ec14b834f351db2dcae1c90fcc0b305b5a5c42d3791",
+      "factual_claims_manifest": null,
+      "policy": "672b32de111abf08cac57ef4941f81922a8a20adc22b8bfef94ed837d08e5461",
+      "response_manifest": null,
+      "trace": "9171821df2b9a57490fb54bea192c7c8d0b1e60b66940388fc9e2100a157e0dc"
+    },
+    "issuer": "local",
+    "reason_codes": [],
+    "safe_response_hash": null,
+    "schema_version": "agent-evidence-attestation-1.0",
+    "signature": {
+      "algorithm": "hmac-sha256",
+      "value": "ec9ac3b92aaa00cef3d9e932c80b977798ca8f6ff9754f9fde19d1b3c7b9f8d0"
+    },
+    "status": "ALLOW",
+    "tool": {
+      "name": "agent-evidence",
+      "version": "1.0.0"
+    },
+    "trace_hash": "26cbbe677b3bdfab85776463998e1e5846dc91afcc5529721dbb0c27130b1b66",
+    "trace_manifest_hash": "1cf0bb0c2c3016790f9bd2b9225520edc0a06012a81b7135947520f6f3cd668b"
+  },
+  "claims": {
+    "claim_check": {
+      "claims": [
+        {
+          "event_sequence": 1,
+          "id": "search-ran",
+          "kind": "tool_succeeded",
+          "reason_code": "TOOL_SUCCESS_RECORDED",
+          "run_id": "h1",
+          "statement_hash": "20d74ac5e5eed3682f3595f28412af7b26b3764bc070611fd008e4608df8e052",
+          "status": "grounded",
+          "verified_text": "Tool `search` completed successfully (run `h1`, event 1)."
+        }
+      ],
+      "summary": {
+        "contradicted": 0,
+        "grounded": 1,
+        "unsupported": 0
+      }
+    },
+    "status": "PASS"
+  },
+  "commitment": {
+    "committed": [],
+    "mismatched": [],
+    "missing": [
+      "trace",
+      "baseline",
+      "policy"
+    ]
+  },
+  "factual_claims": null,
+  "inputs": {
+    "baseline": "9171821df2b9a57490fb54bea192c7c8d0b1e60b66940388fc9e2100a157e0dc",
+    "claims_manifest": "d0607292b4deb21ffb346ec14b834f351db2dcae1c90fcc0b305b5a5c42d3791",
+    "factual_claims_manifest": null,
+    "policy": "672b32de111abf08cac57ef4941f81922a8a20adc22b8bfef94ed837d08e5461",
+    "trace": "9171821df2b9a57490fb54bea192c7c8d0b1e60b66940388fc9e2100a157e0dc"
+  },
+  "reason_codes": [],
+  "status": "ALLOW",
+  "trace": {
+    "evidence": {
+      "anomaly": {
+        "contributions": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 2.0,
+          "tool_concentration": 0.66668
+        },
+        "enabled": true,
+        "features": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.5,
+          "tool_concentration": 0.555556
+        },
+        "per_run": {
+          "h1": {
+            "contributions": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.0
+            },
+            "features": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.5
+            },
+            "score": 0.0
+          },
+          "h2": {
+            "contributions": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.66668
+            },
+            "features": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.555556
+            },
+            "score": 0.66668
+          },
+          "h3": {
+            "contributions": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.0
+            },
+            "features": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.5
+            },
+            "score": 0.0
+          },
+          "h4": {
+            "contributions": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 2.0,
+              "tool_concentration": 0.66668
+            },
+            "features": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.5,
+              "tool_concentration": 0.555556
+            },
+            "score": 2.0
+          },
+          "healthy_candidate": {
+            "contributions": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.0
+            },
+            "features": {
+              "approval_gap_rate": 0.0,
+              "failure_rate": 0.0,
+              "repeated_action_rate": 0.0,
+              "tool_concentration": 0.5
+            },
+            "score": 0.0
+          }
+        },
+        "profile_run_count": 5,
+        "score": 2.0
+      },
+      "baseline_hash": "1e15a4983ac5d608cf968b656164a79d9166e72316027e0b1fa588e093465c92",
+      "coverage": {
+        "anomaly": "complete",
+        "deterministic_checks": "complete"
+      },
+      "event_count": 12,
+      "findings": [],
+      "input_hash": "d8661aa217826dac00dcc07ae62bc20834fec41e1e30662bdab3bfed5db3edaa",
+      "manifest_hash": "1cf0bb0c2c3016790f9bd2b9225520edc0a06012a81b7135947520f6f3cd668b",
+      "policy_hash": "51e3c66dc7fb1265fc85f2f53115ff6aede2d20fdf57ae1542fb0b11dfea01d8",
+      "run_ids": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "healthy_candidate"
+      ],
+      "schema_version": "agent-evidence-1.0",
+      "signature": {
+        "algorithm": "hmac-sha256",
+        "value": "6009aa4ba3d257961e02c54b3190081112a754bf6a252032f1a676a8887391c7"
+      }
+    },
+    "status": "PASS"
+  }
+}

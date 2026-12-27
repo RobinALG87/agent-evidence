@@ -32,7 +32,7 @@
 
 | Ecosystem / Tool | Integration Path |
 | --- | --- |
-| **Claude Code** | Native `Stop` hook (`integrations/claude-code/stop-hook.py`), JSONL importer (`--format claude-code`), &amp; stdio MCP |
+| **Claude Code** | Native `Stop` hook ([setup](integrations/README.md#claude-code-stop-hook)), JSONL importer (`--format claude-code`), &amp; stdio MCP |
 | **Codex** | Codex plugin &amp; skill (`integrations/codex/agent-evidence/`), CLI, &amp; stdio MCP |
 | **Cursor** | Stdio MCP config (`integrations/cursor/mcp.json`) &amp; CLI |
 | **VS Code / GitHub Copilot** | Stdio MCP config (`integrations/vscode/mcp.json`) &amp; CLI |
@@ -222,7 +222,7 @@ agent-evidence import \
 Every `gate` and `render` result embeds an `attestation`. Its `inputs` block records the SHA-256 of the exact bytes of each file the decision was made from (`null` when a file was not supplied):
 
 ```json
-"tool": {"name": "agent-evidence", "version": "1.0.0"},
+"tool": {"name": "agent-evidence", "version": "1.0.2"},
 "inputs": {
   "trace": "9171821d…", "baseline": "9171821d…", "policy": "672b32de…",
   "claims_manifest": "b56430b0…", "factual_claims_manifest": null, "response_manifest": null
