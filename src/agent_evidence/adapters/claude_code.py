@@ -124,18 +124,22 @@ def parse_claude_code_jsonl(
     run_id: str | None = None,
     suggest_claims: bool = True,
 ) -> ImportResult:
-    """Parse Claude Code JSONL session transcript text into normalized events and optional claims."""
+    """Parse Claude Code JSONL session transcript text into normalized events and optional claims.
+
+    Compacted and resumed sessions write earlier records again. A repeated ``tool_use`` or
+    ``tool_result`` id is the same call, so it yields one event, not a second or an unnamed one.
+    """
     default_run_id = run_id.strip() if isinstance(run_id, str) and run_id.strip() else "claude-code-session"
     override_run_id = run_id.strip() if isinstance(run_id, str) and run_id.strip() else None
 
     entries: list[dict[str, Any]] = []
-    pending_by_id: dict[str, dict[str, Any]] = {}
+    entry_by_id: dict[str, dict[str, Any]] = {}
 
     for line_number, line in enumerate(content.splitlines(), 1):
         if not line.strip():
             continue
         try:
-            record = loads_strict_json(line)
+            record = loads_strict_json(line, replace_surrogates=True)
         except (json.JSONDecodeError, ValueError) as exc:
             raise TraceValidationError(f"line {line_number}: invalid JSON") from exc
         if not isinstance(record, Mapping):
@@ -147,6 +151,9 @@ def parse_claude_code_jsonl(
             if block_type == "tool_use":
                 tool_name = _canonical_tool_name(block.get("name"))
                 tool_use_id = block.get("id")
+                call_id = tool_use_id.strip() if isinstance(tool_use_id, str) else ""
+                if call_id and call_id in entry_by_id:
+                    continue
                 entry: dict[str, Any] = {
                     "run_id": record_run_id,
                     "tool_name": tool_name,
@@ -157,8 +164,8 @@ def parse_claude_code_jsonl(
                     "approval_state": _extract_approval_state(record, block),
                 }
                 entries.append(entry)
-                if isinstance(tool_use_id, str) and tool_use_id.strip():
-                    pending_by_id[tool_use_id.strip()] = entry
+                if call_id:
+                    entry_by_id[call_id] = entry
             elif block_type == "tool_result":
                 tool_use_id = block.get("tool_use_id")
                 is_error = bool(block.get("is_error", False))
@@ -168,9 +175,14 @@ def parse_claude_code_jsonl(
 
                 matched: dict[str, Any] | None = None
                 if isinstance(tool_use_id, str) and tool_use_id.strip():
-                    matched = pending_by_id.pop(tool_use_id.strip(), None)
+                    matched = entry_by_id.get(tool_use_id.strip())
 
-                if matched is not None:
+                if matched is not None and matched["has_result"]:
+                    # Repeated result: keep the first, but never let a copy hide an error.
+                    if is_error and matched["status"] != "error":
+                        matched["output"] = result_output
+                        matched["status"] = status
+                elif matched is not None:
                     matched["output"] = result_output
                     matched["status"] = status
                     matched["has_result"] = True

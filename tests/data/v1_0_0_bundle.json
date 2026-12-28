@@ -1,0 +1,118 @@
+{
+  "anomaly": {
+    "contributions": {
+      "approval_gap_rate": 0.0,
+      "failure_rate": 0.0,
+      "repeated_action_rate": 2.0,
+      "tool_concentration": 0.66668
+    },
+    "enabled": true,
+    "features": {
+      "approval_gap_rate": 0.0,
+      "failure_rate": 0.0,
+      "repeated_action_rate": 0.5,
+      "tool_concentration": 0.555556
+    },
+    "per_run": {
+      "h1": {
+        "contributions": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.0
+        },
+        "features": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.5
+        },
+        "score": 0.0
+      },
+      "h2": {
+        "contributions": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.66668
+        },
+        "features": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.555556
+        },
+        "score": 0.66668
+      },
+      "h3": {
+        "contributions": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.0
+        },
+        "features": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.5
+        },
+        "score": 0.0
+      },
+      "h4": {
+        "contributions": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 2.0,
+          "tool_concentration": 0.66668
+        },
+        "features": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.5,
+          "tool_concentration": 0.555556
+        },
+        "score": 2.0
+      },
+      "healthy_candidate": {
+        "contributions": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.0
+        },
+        "features": {
+          "approval_gap_rate": 0.0,
+          "failure_rate": 0.0,
+          "repeated_action_rate": 0.0,
+          "tool_concentration": 0.5
+        },
+        "score": 0.0
+      }
+    },
+    "profile_run_count": 5,
+    "score": 2.0
+  },
+  "baseline_hash": "1e15a4983ac5d608cf968b656164a79d9166e72316027e0b1fa588e093465c92",
+  "coverage": {
+    "anomaly": "complete",
+    "deterministic_checks": "complete"
+  },
+  "event_count": 12,
+  "findings": [],
+  "input_hash": "d8661aa217826dac00dcc07ae62bc20834fec41e1e30662bdab3bfed5db3edaa",
+  "manifest_hash": "1cf0bb0c2c3016790f9bd2b9225520edc0a06012a81b7135947520f6f3cd668b",
+  "policy_hash": "51e3c66dc7fb1265fc85f2f53115ff6aede2d20fdf57ae1542fb0b11dfea01d8",
+  "run_ids": [
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "healthy_candidate"
+  ],
+  "schema_version": "agent-evidence-1.0",
+  "signature": {
+    "algorithm": "hmac-sha256",
+    "value": "6009aa4ba3d257961e02c54b3190081112a754bf6a252032f1a676a8887391c7"
+  }
+}

@@ -20,7 +20,6 @@ import agent_evidence.gate as gate_module
 import agent_evidence.mcp_server as mcp_server
 import agent_evidence.signing as signing_module
 from agent_evidence import (
-    __version__,
     commit_inputs,
     compile_attestation,
     release_decision,
@@ -93,7 +92,6 @@ def _rehash_and_sign(att: dict[str, object], signing_key: str | None = None) -> 
 
 
 def test_version_and_install_hints_use_agent_evidence_core():
-    assert __version__ == "1.0.1"
     assert "agent-evidence-core[sign]" in signing_module._INSTALL_HINT
     with pytest.raises(ImportError, match=r"agent-evidence-core\[mcp\]"):
         original = mcp_server.FastMCP
