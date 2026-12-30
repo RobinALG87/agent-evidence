@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -222,7 +223,7 @@ def test_stop_hook_falls_back_past_unrelated_agent_evidence_package(tmp_path):
         text=True,
         capture_output=True,
         check=False,
-        env={**__import__("os").environ, **env},
+        env={**os.environ, **env},
     )
     assert completed.returncode == 2
     assert "invalid JSON" in completed.stderr

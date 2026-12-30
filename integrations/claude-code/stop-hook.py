@@ -45,8 +45,9 @@ except ImportError:  # pragma: no cover - fallback for direct repo checkout exec
             name for name in sys.modules if name == "agent_evidence" or name.startswith("agent_evidence.")
         ]:
             del sys.modules[_mod_name]
-        if str(_SRC_DIR) not in sys.path:
-            sys.path.insert(0, str(_SRC_DIR))
+        # Put this checkout's src/ first even if already present later in sys.path (e.g. behind PYTHONPATH).
+        _src_str = str(_SRC_DIR)
+        sys.path[:] = [_src_str, *(entry for entry in sys.path if entry != _src_str)]
     from agent_evidence.adapters._types import extract_first_file_path
     from agent_evidence.adapters.claude_code import load_claude_code_jsonl
     from agent_evidence.claims import (
