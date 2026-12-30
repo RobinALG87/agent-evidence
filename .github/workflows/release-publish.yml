@@ -28,7 +28,7 @@ jobs:
       - name: Install release tooling and package
         run: |
           python -m pip install --upgrade pip build twine
-          python -m pip install -e ".[dev,mcp]"
+          python -m pip install -e ".[dev,mcp,sign]"
 
       - name: Verify tag matches package version
         id: version

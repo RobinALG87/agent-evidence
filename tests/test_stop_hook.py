@@ -211,6 +211,23 @@ def test_malformed_stdin_fails_closed_via_subprocess():
     assert "empty hook stdin" in empty.stderr
 
 
+def test_stop_hook_falls_back_past_unrelated_agent_evidence_package(tmp_path):
+    foreign_pkg = tmp_path / "agent_evidence"
+    foreign_pkg.mkdir()
+    (foreign_pkg / "__init__.py").write_text("__version__ = '0.0.0'\n", encoding="utf-8")
+    env = {"PYTHONPATH": str(tmp_path)}
+    completed = subprocess.run(
+        [sys.executable, str(HOOK_PATH)],
+        input="{not valid json",
+        text=True,
+        capture_output=True,
+        check=False,
+        env={**__import__("os").environ, **env},
+    )
+    assert completed.returncode == 2
+    assert "invalid JSON" in completed.stderr
+
+
 def test_settings_example_is_valid_json():
     parsed = json.loads(SETTINGS_EXAMPLE_PATH.read_text(encoding="utf-8"))
     assert "hooks" in parsed

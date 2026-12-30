@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.jpg" alt="agent-evidence logo" width="96" />
+  <img src="https://raw.githubusercontent.com/RobinALG87/agent-evidence/main/docs/assets/logo.jpg" alt="agent-evidence logo" width="96" />
 </p>
 
 <h1 align="center">agent-evidence</h1>
@@ -14,12 +14,16 @@
   <a href="https://pypi.org/project/agent-evidence-core/"><img src="https://img.shields.io/pypi/v/agent-evidence-core?color=22d3ee" alt="PyPI version" /></a>
   <a href="https://pypi.org/project/agent-evidence-core/"><img src="https://img.shields.io/pypi/pyversions/agent-evidence-core" alt="Python versions" /></a>
   <img src="https://img.shields.io/badge/Core%20Dependencies-Zero%20(stdlib)-2ea44f?style=flat-square" alt="Core Dependencies: Zero (stdlib)" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981" alt="MIT License" /></a>
+  <a href="https://github.com/RobinALG87/agent-evidence/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981" alt="MIT License" /></a>
   <a href="https://huggingface.co/Granis87/agent-evidence"><img src="https://img.shields.io/badge/Hugging%20Face-Model%20%26%20Demo-f59e0b" alt="Hugging Face" /></a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/architecture-hero.jpg" alt="agent-evidence architecture: Any Agent or CI -> Zero-Dep Core -> Fail-Closed Gate -> Signed ReleaseAttestation" width="100%" />
+  <code>pip install agent-evidence-core</code>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/RobinALG87/agent-evidence/main/docs/assets/architecture-hero.jpg" alt="agent-evidence architecture: Any Agent or CI -> Zero-Dep Core -> Fail-Closed Gate -> Signed ReleaseAttestation" width="100%" />
 </p>
 
 <!-- mcp-name: io.github.RobinALG87/agent-evidence-mcp -->
@@ -32,12 +36,12 @@
 
 | Ecosystem / Tool | Integration Path |
 | --- | --- |
-| **Claude Code** | Native `Stop` hook ([setup](integrations/README.md#claude-code-stop-hook)), JSONL importer (`--format claude-code`), &amp; stdio MCP |
+| **Claude Code** | Native `Stop` hook ([setup](https://github.com/RobinALG87/agent-evidence/blob/main/integrations/README.md#claude-code-stop-hook)), JSONL importer (`--format claude-code`), &amp; stdio MCP |
 | **Codex** | Codex plugin &amp; skill (`integrations/codex/agent-evidence/`), CLI, &amp; stdio MCP |
 | **Cursor** | Stdio MCP config (`integrations/cursor/mcp.json`) &amp; CLI |
 | **VS Code / GitHub Copilot** | Stdio MCP config (`integrations/vscode/mcp.json`) &amp; CLI |
 | **OpenCode &amp; Grok Build** | Ready-to-use MCP configs (`integrations/opencode/`, `integrations/grok-build/`) |
-| **GitHub Actions / Any CI** | Reusable Composite Action (`action.yml`) + JUnit XML importer (`--format junit`) |
+| **GitHub Actions / Any CI** | Reusable Composite Action (`action.yml`), [PR gate example](https://github.com/RobinALG87/agent-evidence/blob/main/examples/README.md), &amp; JUnit XML importer (`--format junit`) |
 | **LangGraph / CrewAI / AutoGen / Custom** | OpenTelemetry GenAI importer (`--format otel`), native JSONL, or zero-dep Python API |
 
 ## Architecture
@@ -217,6 +221,10 @@ agent-evidence import \
   --claims-output claims.json
 ```
 
+## Pull Request Gate Example
+
+For a copy-pasteable GitHub Actions workflow that runs `agent-evidence` offline against fixtures with least-privilege permissions (`contents: read`, `pull-requests: write`) and posts a concise pass/fail summary comment on pull requests, see [`examples/github-actions-pr-gate.yml`](https://github.com/RobinALG87/agent-evidence/blob/main/examples/github-actions-pr-gate.yml) and [`examples/README.md`](https://github.com/RobinALG87/agent-evidence/blob/main/examples/README.md).
+
 ## Verifying a release attestation
 
 Every `gate` and `render` result embeds an `attestation`. Its `inputs` block records the SHA-256 of the exact bytes of each file the decision was made from (`null` when a file was not supplied):
@@ -335,7 +343,7 @@ Exposed MCP tools:
 - `release_decision` — unified fail-closed gate (`ALLOW` / `REVIEW` / `BLOCK`) with embedded attestation
 - `verify_and_render` — release gate + hash-bound verified response rendering with embedded attestation
 
-Ready-to-use configs for Claude Code, Codex, Cursor, VS Code, OpenCode, and Grok Build live under [`integrations/`](integrations/README.md).
+Ready-to-use configs for Claude Code, Codex, Cursor, VS Code, OpenCode, and Grok Build live under [`integrations/`](https://github.com/RobinALG87/agent-evidence/blob/main/integrations/README.md).
 
 ## Benchmarks
 
@@ -348,7 +356,7 @@ python benchmarks/hallucination_benchmark.py
 
 ## Security
 
-See [`SECURITY.md`](SECURITY.md) for workspace confinement (`AGENT_EVIDENCE_ROOT`), HMAC and Ed25519 signing, and vulnerability reporting.
+See [`SECURITY.md`](https://github.com/RobinALG87/agent-evidence/blob/main/SECURITY.md) for workspace confinement (`AGENT_EVIDENCE_ROOT`), HMAC and Ed25519 signing, and vulnerability reporting.
 
 ## Related Tools
 
@@ -357,4 +365,4 @@ See [`SECURITY.md`](SECURITY.md) for workspace confinement (`AGENT_EVIDENCE_ROOT
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](https://github.com/RobinALG87/agent-evidence/blob/main/LICENSE).
