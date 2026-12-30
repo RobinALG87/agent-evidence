@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.RobinALG87/agent-evidence-mcp",
-  "description": "Deterministic, zero-dependency trace audit, claim grounding, and fail-closed release gate for AI agents.",
+  "description": "Zero-dep deterministic trace audit, claim grounding & fail-closed release gate for AI agents.",
   "repository": {
     "url": "https://github.com/RobinALG87/agent-evidence",
     "source": "github"
