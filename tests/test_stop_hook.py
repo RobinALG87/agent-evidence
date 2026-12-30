@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -209,6 +210,23 @@ def test_malformed_stdin_fails_closed_via_subprocess():
     )
     assert empty.returncode == 2
     assert "empty hook stdin" in empty.stderr
+
+
+def test_stop_hook_falls_back_past_unrelated_agent_evidence_package(tmp_path):
+    foreign_pkg = tmp_path / "agent_evidence"
+    foreign_pkg.mkdir()
+    (foreign_pkg / "__init__.py").write_text("__version__ = '0.0.0'\n", encoding="utf-8")
+    env = {"PYTHONPATH": str(tmp_path)}
+    completed = subprocess.run(
+        [sys.executable, str(HOOK_PATH)],
+        input="{not valid json",
+        text=True,
+        capture_output=True,
+        check=False,
+        env={**os.environ, **env},
+    )
+    assert completed.returncode == 2
+    assert "invalid JSON" in completed.stderr
 
 
 def test_settings_example_is_valid_json():

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agent-evidence-core"
 version = "1.0.2"
-description = "Deterministic, local-first evidence and claim verification for AI agent traces"
+description = "Deterministic AI agent trace verification & fail-closed release gate: CLI, MCP server, GitHub Action, in-toto DSSE, Ed25519 & SARIF (zero-dep core)"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -19,6 +19,17 @@ keywords = [
     "guardrails",
     "deterministic",
     "security",
+    "release-gate",
+    "in-toto",
+    "dsse",
+    "sarif",
+    "ed25519",
+    "attestation",
+    "github-actions",
+    "claude-code",
+    "codex",
+    "cursor",
+    "zero-dependency",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",

@@ -5,9 +5,19 @@ All notable changes to `agent-evidence` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.2] - 2026-12-27
+## [1.0.2] - 2026-12-30
+
+### Added
+- **GitHub Actions PR gate example (`examples/`):** Added copy-pasteable `examples/github-actions-pr-gate.yml` and `examples/README.md` with least-privilege permissions (`contents: read`, `pull-requests: write`), deterministic offline fixture verification, sticky PR comment updates, fork-PR safety, and fail-closed exit code propagation.
+- **Official MCP Registry workflow:** Added `.github/workflows/mcp-registry-publish.yml` to validate and publish `server.json` (`io.github.RobinALG87/agent-evidence-mcp`) via GitHub OIDC.
+
+### Changed
+- **PyPI metadata & README rendering:** Rewrote relative README image and repository links to absolute GitHub URLs so images render properly on PyPI, added an install command above the fold, and expanded `pyproject.toml` description and keywords (`in-toto`, `dsse`, `sarif`, `ed25519`, `release-gate`, `github-actions`, `claude-code`, `codex`, `cursor`, `zero-dependency`).
+- **Release workflow test parity:** `.github/workflows/release-publish.yml` now installs `.[dev,mcp,sign]` so Ed25519 tests run during release builds too.
+- **MCP docstrings:** Documented `AGENT_EVIDENCE_SIGNING_KEY_FILE` and `AGENT_EVIDENCE_VERIFY_KEY_FILE` alongside `AGENT_EVIDENCE_SIGNING_KEY`.
 
 ### Fixed
+- **Stop hook fallback with foreign `agent_evidence` packages:** `integrations/claude-code/stop-hook.py` now evicts partial or unrelated `agent_evidence` entries from `sys.modules` before falling back to the checkout's `src/` directory.
 - **v1.0.0 artifacts verify again:** v1.0.1 changed number formatting in canonical JSON without a new schema version, so authentic bundles and gate/render outputs from v1.0.0 were reported as `FAIL`. Verification now accepts both forms of schema 1.0; new artifacts are still written in RFC 8785 form.
 - **Hostile JSON is judged, not a crash:** JSON nested deeper than 128 levels or holding an unpaired surrogate is invalid input. The gate returns `BLOCK` with a report and attestation instead of an unhandled `RecursionError` / `UnicodeEncodeError`. The Claude Code and OpenTelemetry importers replace unpaired surrogates with U+FFFD, since truncated output can split an emoji.
 - **Repeated Claude Code records:** compacted and resumed sessions write tool calls and results again. The importer now yields one event per call id instead of duplicates and events without a tool name (`MISSING_TOOL_NAME`). A repeated result cannot hide an error.

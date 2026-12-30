@@ -1,0 +1,138 @@
+name: agent-evidence PR Release Gate
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  evidence-gate:
+    name: Verify agent trace and comment on PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install agent-evidence-core (zero dependencies)
+        run: python -m pip install --no-deps "agent-evidence-core==1.0.2"
+
+      - name: Pin inputs and run deterministic offline release gate
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Swap these fixture paths for the trace captured by your CI harness.
+          agent-evidence commit \
+            --input fixtures/healthy.jsonl \
+            --baseline fixtures/healthy.jsonl \
+            --policy fixtures/policy.json \
+            --root . \
+            --output commitment.json
+
+          set +e
+          agent-evidence gate \
+            --input fixtures/healthy.jsonl \
+            --baseline fixtures/healthy.jsonl \
+            --policy fixtures/policy.json \
+            --claims fixtures/claims_grounded.json \
+            --root . \
+            --commitment commitment.json \
+            --output agent-evidence-gate.json
+          gate_exit=$?
+          set -e
+
+          echo "exit_code=${gate_exit}" >> "$GITHUB_OUTPUT"
+
+          GATE_EXIT="$gate_exit" python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads(Path("agent-evidence-gate.json").read_text(encoding="utf-8"))
+          status = str(report.get("status", "REVIEW"))
+          reasons = report.get("reason_codes") or []
+          att = report.get("attestation") or {}
+          att_hash = str(att.get("attestation_hash", "")) or "N/A"
+          committed = att.get("committed_inputs") or []
+          exit_code = os.environ.get("GATE_EXIT", "2")
+
+          icon = {"ALLOW": "PASS", "REVIEW": "REVIEW", "BLOCK": "BLOCK"}.get(status, status)
+          reasons_text = ", ".join(f"`{r}`" for r in reasons) if reasons else "None"
+          committed_text = ", ".join(f"`{c}`" for c in committed) if committed else "None"
+
+          body = "\n".join([
+              "<!-- agent-evidence-pr-gate -->",
+              f"### agent-evidence Release Gate: **{icon}** (`{status}`, exit `{exit_code}`)",
+              "",
+              "| Field | Value |",
+              "| --- | --- |",
+              f"| Decision | `{status}` |",
+              f"| Exit code | `{exit_code}` |",
+              f"| Reason codes | {reasons_text} |",
+              f"| Committed inputs | {committed_text} |",
+              f"| Attestation hash | `{att_hash}` |",
+              "",
+              "_Deterministic offline verification — re-hash input files before trusting unsigned attestations._",
+          ])
+          Path("pr-comment.md").write_text(body + "\n", encoding="utf-8")
+
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write(body + "\n\n")
+          PY
+
+      - name: Upload release gate report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evidence-gate-report
+          path: agent-evidence-gate.json
+          if-no-files-found: warn
+
+      - name: Post or update PR summary comment
+        if: >-
+          always() &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            if (!fs.existsSync("pr-comment.md")) return;
+            const body = fs.readFileSync("pr-comment.md", "utf8");
+            const marker = "<!-- agent-evidence-pr-gate -->";
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.type === "Bot" && typeof c.body === "string" && c.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail closed when gate does not return ALLOW
+        if: always()
+        shell: bash
+        run: exit "${{ steps.gate.outputs.exit_code || 2 }}"

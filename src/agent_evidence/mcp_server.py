@@ -198,8 +198,9 @@ async def verify_evidence_manifest_mcp(bundle_path: str) -> dict[str, object]:
     """Verify an evidence bundle and report its signature state.
 
     ``signature`` is verified / invalid / absent / not_checked. Signatures are checked only
-    when the server was started with AGENT_EVIDENCE_SIGNING_KEY; then a missing or invalid
-    signature fails. Without it a signed bundle is REVIEW and a hash alone proves no author.
+    when the server was started with AGENT_EVIDENCE_SIGNING_KEY, AGENT_EVIDENCE_SIGNING_KEY_FILE,
+    or AGENT_EVIDENCE_VERIFY_KEY_FILE; then a missing or invalid signature fails. Without it a
+    signed bundle is REVIEW and a hash alone proves no author.
     """
     return _cap_mcp_response(
         await asyncio.to_thread(verify_evidence_manifest, bundle_path, signing_key=_trusted_verify_key())
@@ -214,7 +215,8 @@ async def verify_release_attestation_mcp(
 
     Returns status (authenticity), scope, signature (verified / invalid / absent / not_checked),
     attested_status and release_allowed. Signatures are checked only when the server was started
-    with AGENT_EVIDENCE_SIGNING_KEY; then a missing or invalid signature fails. Optionally
+    with AGENT_EVIDENCE_SIGNING_KEY, AGENT_EVIDENCE_SIGNING_KEY_FILE, or
+    AGENT_EVIDENCE_VERIFY_KEY_FILE; then a missing or invalid signature fails. Optionally
     re-hash local input files (keys: trace, baseline, policy, claims_manifest,
     factual_claims_manifest, response_manifest) against the digests bound in the attestation.
     """
@@ -247,9 +249,10 @@ async def release_decision_mcp(
 ) -> dict[str, Any]:
     """Run the unified fail-closed release decision gate (ALLOW / REVIEW / BLOCK).
 
-    When the server was started with AGENT_EVIDENCE_SIGNING_KEY, the attestation is signed and
-    marked issuer "mcp-server": a verifier must re-hash every bound input from trusted files
-    before such an ALLOW counts as a release (release_allowed stays false until it does).
+    When the server was started with AGENT_EVIDENCE_SIGNING_KEY or AGENT_EVIDENCE_SIGNING_KEY_FILE,
+    the attestation is signed and marked issuer "mcp-server": a verifier must re-hash every bound
+    input from trusted files before such an ALLOW counts as a release (release_allowed stays false
+    until it does).
     """
     return _cap_mcp_response(
         await asyncio.to_thread(
@@ -280,8 +283,9 @@ async def verify_and_render_mcp(
 ) -> dict[str, Any]:
     """Run the complete release gate and emit only hash-bound verified claim text.
 
-    Signed with the server's AGENT_EVIDENCE_SIGNING_KEY when configured (issuer "mcp-server");
-    see release_decision for what such a signature does and does not prove.
+    Signed with the server's AGENT_EVIDENCE_SIGNING_KEY or AGENT_EVIDENCE_SIGNING_KEY_FILE when
+    configured (issuer "mcp-server"); see release_decision for what such a signature does and does
+    not prove.
     """
     return _cap_mcp_response(
         await asyncio.to_thread(

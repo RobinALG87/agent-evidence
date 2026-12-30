@@ -38,8 +38,16 @@ try:
     from agent_evidence.validation import FAILURE_STATUSES, loads_strict_json
 except ImportError:  # pragma: no cover - fallback for direct repo checkout execution
     _SRC_DIR = Path(__file__).resolve().parents[2] / "src"
-    if _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
-        sys.path.insert(0, str(_SRC_DIR))
+    if _SRC_DIR.is_dir():
+        # Evict any partial or unrelated `agent_evidence` package (e.g. a different PyPI project
+        # or older editable install) before loading from this repository checkout.
+        for _mod_name in [
+            name for name in sys.modules if name == "agent_evidence" or name.startswith("agent_evidence.")
+        ]:
+            del sys.modules[_mod_name]
+        # Put this checkout's src/ first even if already present later in sys.path (e.g. behind PYTHONPATH).
+        _src_str = str(_SRC_DIR)
+        sys.path[:] = [_src_str, *(entry for entry in sys.path if entry != _src_str)]
     from agent_evidence.adapters._types import extract_first_file_path
     from agent_evidence.adapters.claude_code import load_claude_code_jsonl
     from agent_evidence.claims import (
@@ -124,7 +132,7 @@ def _unresolved_failure_claims(events: Sequence[NormalizedEvent]) -> list[dict[s
                         "statement": f"Latest file tool '{tool_name}' failed at sequence {event.sequence}",
                     }
                 )
-        elif tool_name in DEFAULT_COMMAND_TOOLS and len(recorded_commands(event)) == 1:
+        elif tool_name in DEFAULT_COMMAND_TOOLS and len(commands := recorded_commands(event)) == 1:
             claims.append(
                 {
                     "id": claim_id,
@@ -132,7 +140,7 @@ def _unresolved_failure_claims(events: Sequence[NormalizedEvent]) -> list[dict[s
                     "run_id": event.run_id,
                     "tool_name": tool_name,
                     "event_sequence": event.sequence,
-                    "command": next(iter(recorded_commands(event))),
+                    "command": next(iter(commands)),
                     "statement": f"Latest command '{tool_name}' failed at sequence {event.sequence}",
                 }
             )

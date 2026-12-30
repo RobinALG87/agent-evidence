@@ -33,3 +33,32 @@ def test_codex_plugin_manifest_declares_mcp_server():
 
     assert manifest["name"] == "agent-evidence"
     assert manifest["mcpServers"] == "./.mcp.json"
+
+
+def test_github_actions_pr_gate_example_contract():
+    workflow_path = ROOT / "examples/github-actions-pr-gate.yml"
+    readme_path = ROOT / "examples/README.md"
+    assert workflow_path.is_file()
+    assert readme_path.is_file()
+
+    text = workflow_path.read_text(encoding="utf-8")
+    assert "contents: read" in text
+    assert "pull-requests: write" in text
+    assert "github.event.pull_request.head.repo.full_name == github.repository" in text
+    assert "agent-evidence commit" in text
+    assert "agent-evidence gate" in text
+    assert 'exit "${{ steps.gate.outputs.exit_code || 2 }}"' in text
+    for fixture in ("fixtures/healthy.jsonl", "fixtures/policy.json", "fixtures/claims_grounded.json"):
+        assert fixture in text
+        assert (ROOT / fixture).is_file()
+
+    assert "github-actions-pr-gate.yml" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_mcp_registry_workflow_contract():
+    wf = (ROOT / ".github/workflows/mcp-registry-publish.yml").read_text(encoding="utf-8")
+    assert "id-token: write" in wf
+    assert "contents: read" in wf
+    assert "./mcp-publisher validate" in wf
+    assert "./mcp-publisher publish --skip-existing" in wf
+    assert "sha256sum -c -" in wf
